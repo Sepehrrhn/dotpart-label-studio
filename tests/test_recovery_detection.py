@@ -42,7 +42,7 @@ def test_recovery_snapshot_matches_hardware_profile_without_guessing_user_fields
     assert result.product_type == "iPhone10,6"
     assert result.hardware_model == "D221AP"
     assert result.device_name == "iPhone X"
-    assert result.ecid == "123456789ABC"
+    assert result.ecid == str(int("00123456789ABC", 16))
     assert result.connection_mode == "Recovery"
     assert result.imei is None
     assert result.region_code is None
