@@ -159,19 +159,26 @@ async def probe_device_presence(timeout_seconds: float = 4.0) -> tuple[tuple[str
 
         devices = await asyncio.wait_for(list_devices(), timeout=timeout_seconds)
         for device in devices:
-            is_usb = bool(
-                getattr(
-                    device,
-                    "is_usb",
-                    getattr(device, "connection_type", "USB") == "USB",
-                )
+            connection_type = getattr(device, "connection_type", "USB")
+            connection_name = str(
+                getattr(connection_type, "name", connection_type)
+            ).upper()
+            is_usb_value = getattr(device, "is_usb", None)
+            if callable(is_usb_value):
+                is_usb_value = is_usb_value()
+            is_usb = (
+                bool(is_usb_value)
+                if is_usb_value is not None
+                else "USB" in connection_name
             )
-            serial = getattr(device, "serial", None)
+            serial = getattr(device, "serial", None) or getattr(
+                device, "serial_number", None
+            )
             if is_usb and serial:
                 signature.add(
                     (
                         "normal",
-                        str(getattr(device, "connection_type", "USB")),
+                        connection_name,
                         str(serial),
                     )
                 )
