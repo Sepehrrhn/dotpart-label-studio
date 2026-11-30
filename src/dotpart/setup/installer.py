@@ -127,9 +127,8 @@ class PrerequisiteInstaller:
                 ["sc.exe", "start", "Apple Mobile Device Service"],
                 timeout_seconds=30,
             )
-            if started and exit_code in (0, 1056):
-                if apple_mobile_device_service_state() == "running":
-                    return InstallOutcome(True, "سرویس Apple Mobile Device فعال شد.")
+            if started and exit_code in (0, 1056) and apple_mobile_device_service_state() == "running":
+                return InstallOutcome(True, "سرویس Apple Mobile Device فعال شد.")
             if error and "لغو شد" in error:
                 return InstallOutcome(False, error)
 
@@ -294,11 +293,10 @@ class PrerequisiteInstaller:
                 ["sc.exe", "start", "Apple Mobile Device Service"],
                 timeout_seconds=30,
             )
-            if started and exit_code in (0, 1056):
-                if apple_mobile_device_service_state() == "running":
-                    return InstallOutcome(
-                        True, "Apple Mobile Device Service با موفقیت فعال شد.", reboot_required
-                    )
+            if started and exit_code in (0, 1056) and apple_mobile_device_service_state() == "running":
+                return InstallOutcome(
+                    True, "Apple Mobile Device Service با موفقیت فعال شد.", reboot_required
+                )
             if error:
                 return InstallOutcome(False, error, reboot_required)
 
