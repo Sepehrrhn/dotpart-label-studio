@@ -28,12 +28,16 @@ class DeviceDetectionError(RuntimeError):
     pass
 
 
-async def detect_normal_mode_devices(timeout_seconds: float = 8.0) -> DetectionResult:
+async def detect_normal_mode_devices(
+    timeout_seconds: float = 8.0,
+    *,
+    request_pairing: bool = False,
+) -> DetectionResult:
     """Discover USB devices through Apple usbmux and read Lockdown values.
 
-    Pairing is explicitly disabled. This avoids creating a pairing record or
-    prompting the phone to trust the workstation, which is important for boards
-    left at the Activation Lock / Setup Assistant screen.
+    Pairing is disabled during automatic scans. A separate, explicit user action
+    may request pairing so the phone can display its Trust dialog. Only that path
+    creates a local pairing record, after the user approves on the device.
     """
     try:
         from pymobiledevice3.lockdown import create_using_usbmux
@@ -77,24 +81,30 @@ async def detect_normal_mode_devices(timeout_seconds: float = 8.0) -> DetectionR
                 async with await create_using_usbmux(
                     serial=device_serial,
                     connection_type=device_connection_type,
-                    autopair=False,
-                    pair_timeout=0,
+                    autopair=request_pairing,
+                    pair_timeout=90 if request_pairing else 0,
                 ) as lockdown:
                     return normalize_lockdown_values(
                         dict(lockdown.all_values),
                         udid=device_serial,
                     )
 
-            device = await asyncio.wait_for(read_device(), timeout=timeout_seconds)
+            operation_timeout = timeout_seconds + 105 if request_pairing else timeout_seconds
+            device = await asyncio.wait_for(read_device(), timeout=operation_timeout)
             device.transport = f"usbmux/lockdown ({connection_type})"
             results.append(device)
         except TimeoutError:
+            timeout_warning = (
+                "مهلت انتظار برای Trust تمام شد؛ قفل آیفون را باز کنید، پیام اعتماد را تأیید کنید و دوباره تلاش کنید."
+                if request_pairing
+                else "دستگاه در USB شناسایی شد، اما پاسخ Lockdown در زمان مقرر دریافت نشد."
+            )
             results.append(
                 DetectedDevice(
                     transport="usbmux/lockdown",
                     udid=serial,
                     connection_mode="Normal",
-                    warnings=["دستگاه در USB شناسایی شد، اما پاسخ Lockdown در زمان مقرر دریافت نشد."],
+                    warnings=[timeout_warning],
                 )
             )
         except Exception as exc:  # noqa: BLE001 - preserve partial USB discovery on Lockdown failures
@@ -104,7 +114,11 @@ async def detect_normal_mode_devices(timeout_seconds: float = 8.0) -> DetectionR
                     udid=serial,
                     connection_mode="Normal",
                     warnings=[
-                        "دستگاه در USB شناسایی شد، اما اطلاعات Lockdown قابل خواندن نبود.",
+                        (
+                            "درخواست اعتماد کامل نشد؛ گوشی را باز کنید و در صورت نمایش پیام، Trust را بزنید."
+                            if request_pairing
+                            else "دستگاه در USB شناسایی شد، اما اطلاعات Lockdown قابل خواندن نبود."
+                        ),
                         f"جزئیات فنی: {type(exc).__name__}؛ شناسه‌ها در گزارش پنهان می‌مانند.",
                     ],
                 )
@@ -123,9 +137,19 @@ async def detect_normal_mode_devices(timeout_seconds: float = 8.0) -> DetectionR
     return DetectionResult(results, True, message, warnings)
 
 
-async def detect_all_devices(timeout_seconds: float = 8.0) -> DetectionResult:
-    """Combine non-pairing usbmux discovery with read-only Recovery/DFU scanning."""
-    normal = await detect_normal_mode_devices(timeout_seconds=timeout_seconds)
+async def detect_all_devices(
+    timeout_seconds: float = 8.0,
+    *,
+    request_pairing: bool = False,
+) -> DetectionResult:
+    """Combine usbmux discovery with read-only Recovery/DFU scanning.
+
+    Pairing is opt-in and is only requested after an explicit user action.
+    """
+    normal = await detect_normal_mode_devices(
+        timeout_seconds=timeout_seconds,
+        request_pairing=request_pairing,
+    )
     recovery = await asyncio.to_thread(detect_recovery_mode_devices)
 
     devices = list(normal.devices)
