@@ -7,6 +7,8 @@
 - Added read-only Normal Mode device discovery with automatic pairing disabled.
 - Added read-only Recovery/DFU USB descriptor scanner and hardware profile matching.
 - Added local SQLite board inventory with DP identifiers and safe capacity separation.
+- Added automatic USB connection monitoring and duplicate board protection.
+- Added manual board record editing and CSV/Excel import/export with identifier preservation.
 - Added versioned label templates, dynamic field bindings and portable image assets.
 - Added visual label designer with editable text, shapes, images, QR and barcode elements.
 - Added millimetre-based renderer shared by PDF and direct printer output.
