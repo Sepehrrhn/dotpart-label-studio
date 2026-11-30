@@ -1,15 +1,14 @@
 from __future__ import annotations
 
 import ctypes
-import ctypes.util
 import importlib.util
 import platform
 import shutil
 import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from enum import StrEnum
-from typing import Sequence
 
 
 class CheckStatus(StrEnum):
