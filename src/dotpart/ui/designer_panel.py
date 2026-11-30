@@ -7,7 +7,6 @@ from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QComboBox,
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
