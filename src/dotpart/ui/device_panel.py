@@ -43,6 +43,7 @@ class DevicePanel(QWidget):
 
     columns = (
         "حالت اتصال",
+        "وضعیت فعال‌سازی",
         "نام دستگاه",
         "ProductType",
         "مدل Axxxx",
@@ -128,7 +129,14 @@ class DevicePanel(QWidget):
         self.details.clear()
         self._worker = _DetectionWorker(self)
         self._worker.completed.connect(self._show_result)
+        self._worker.finished.connect(self._worker_finished)
         self._worker.start()
+
+    def _worker_finished(self) -> None:
+        worker = self._worker
+        self._worker = None
+        if worker is not None:
+            worker.deleteLater()
 
     def _show_result(self, result: object) -> None:
         self.progress.hide()
@@ -169,6 +177,7 @@ class DevicePanel(QWidget):
         self.table.insertRow(row)
         values = [
             _display(device.connection_mode),
+            _display(device.activation_state),
             _display(device.device_name or device.hardware_model),
             _display(device.product_type),
             _display(device.model_number),
