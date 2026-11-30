@@ -31,8 +31,8 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(f"Dotpart Label Studio — {__version__}")
-        self.resize(1180, 760)
-        self.setMinimumSize(960, 640)
+        self.resize(1180, 700)
+        self.setMinimumSize(920, 590)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
 
         container = QWidget()

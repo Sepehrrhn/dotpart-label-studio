@@ -17,3 +17,13 @@ def card_columns_for_width(width: int) -> int:
     if width < 760:
         return 1
     return 2
+
+
+
+def field_columns_for_width(width: int) -> int:
+    """Choose the number of fields per row inside a device card."""
+    if width >= 980:
+        return 4
+    if width >= 680:
+        return 3
+    return 2

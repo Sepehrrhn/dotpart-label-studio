@@ -28,6 +28,7 @@ from dotpart.device.detection import (
 from dotpart.device.monitor import presence_delta
 from dotpart.device.presentation import (
     card_columns_for_width,
+    field_columns_for_width,
     format_reported_capacity,
 )
 
@@ -85,6 +86,7 @@ class DevicePanel(QWidget):
         self._devices: list[DetectedDevice] = []
         self._cards: list[QFrame] = []
         self._card_select_buttons: list[QPushButton] = []
+        self._card_field_grids: list[tuple[QGridLayout, list[QFrame]]] = []
         self._selected_device_index: int | None = None
         self._repository = BoardRepository()
         self._build_ui()
@@ -100,7 +102,7 @@ class DevicePanel(QWidget):
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
         root.setContentsMargins(8, 8, 8, 8)
-        root.setSpacing(12)
+        root.setSpacing(9)
 
         header = QHBoxLayout()
         heading_group = QVBoxLayout()
@@ -174,7 +176,7 @@ class DevicePanel(QWidget):
         self.cards_grid.setHorizontalSpacing(12)
         self.cards_grid.setVerticalSpacing(12)
         self.cards_scroll.setWidget(self.cards_host)
-        self.cards_scroll.setMinimumHeight(250)
+        self.cards_scroll.setMinimumHeight(150)
         root.addWidget(self.cards_scroll, 1)
 
         self.empty_state = QLabel(
@@ -199,7 +201,7 @@ class DevicePanel(QWidget):
         self.details = QPlainTextEdit()
         self.details.setObjectName("diagnosticDetails")
         self.details.setReadOnly(True)
-        self.details.setMaximumHeight(76)
+        self.details.setMaximumHeight(58)
         self.details.setPlaceholderText(
             "گزارش تشخیصی و علت فیلدهای غیرقابل‌دسترسی پس از اسکن اینجا نمایش داده می‌شود."
         )
@@ -272,19 +274,36 @@ class DevicePanel(QWidget):
         if self._empty_state_visible:
             self.cards_grid.addWidget(self.empty_state, 0, 0)
             return
-        columns = card_columns_for_width(self.cards_scroll.viewport().width())
+        viewport_width = self.cards_scroll.viewport().width()
+        columns = (
+            1
+            if len(self._cards) == 1
+            else card_columns_for_width(viewport_width)
+        )
         for index, card in enumerate(self._cards):
             self.cards_grid.addWidget(card, index // columns, index % columns)
+
+        card_width = max(1, viewport_width // columns)
+        field_columns = field_columns_for_width(card_width)
+        for field_grid, tiles in self._card_field_grids:
+            while field_grid.count():
+                field_grid.takeAt(0)
+            for field_index, tile in enumerate(tiles):
+                field_grid.addWidget(
+                    tile,
+                    field_index // field_columns,
+                    field_index % field_columns,
+                )
 
     def _field_tile(self, title: str, value: str) -> QFrame:
         tile = QFrame()
         tile.setObjectName("fieldTile")
-        tile.setMinimumHeight(66)
+        tile.setMinimumHeight(54)
         tile.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum
         )
         layout = QVBoxLayout(tile)
-        layout.setContentsMargins(10, 7, 10, 7)
+        layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(3)
         name_label = QLabel(title)
         name_label.setObjectName("fieldName")
@@ -306,7 +325,7 @@ class DevicePanel(QWidget):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum
         )
         root = QVBoxLayout(card)
-        root.setContentsMargins(13, 12, 13, 12)
+        root.setContentsMargins(11, 10, 11, 10)
         root.setSpacing(10)
 
         heading = QVBoxLayout()
@@ -339,13 +358,14 @@ class DevicePanel(QWidget):
         )
         fields = QGridLayout()
         fields.setHorizontalSpacing(8)
-        fields.setVerticalSpacing(8)
-        for field_index, (name, value) in enumerate(values):
-            fields.addWidget(
-                self._field_tile(name, value),
-                field_index // 2,
-                field_index % 2,
-            )
+        fields.setVerticalSpacing(7)
+        field_tiles = [
+            self._field_tile(name, value)
+            for name, value in values
+        ]
+        for field_index, tile in enumerate(field_tiles):
+            fields.addWidget(tile, field_index // 2, field_index % 2)
+        self._card_field_grids.append((fields, field_tiles))
         root.addLayout(fields)
 
         select_button = QPushButton("انتخاب برای ثبت در موجودی")
@@ -381,6 +401,7 @@ class DevicePanel(QWidget):
                 widget.deleteLater()
         self._cards.clear()
         self._card_select_buttons.clear()
+        self._card_field_grids.clear()
         self._selected_device_index = None
         self._empty_state_visible = True
         self.cards_grid.addWidget(self.empty_state, 0, 0)
