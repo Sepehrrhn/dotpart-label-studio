@@ -23,10 +23,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from dotpart.database import BoardRepository
 from dotpart.printing import SheetLayout, export_sheet_pdf, print_sheet
 from dotpart.templates import LabelElement, LabelTemplate, TemplateRepository
 from dotpart.templates.presets import create_default_board_template
 from dotpart.ui.designer_canvas import LabelCanvas
+from dotpart.ui.print_records_dialog import PrintRecordsDialog
+from dotpart.ui.sheet_setup_dialog import SheetSetupDialog
 
 _SAMPLE_DATA: dict[str, Any] = {
     "device_name": "iPhone 14 Pro",
@@ -57,6 +60,9 @@ class LabelDesignerPanel(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.repository = TemplateRepository()
+        self.board_repository = BoardRepository()
+        self.sheet_layout = SheetLayout()
+        self.selected_board_ids: list[int] = []
         self.template: LabelTemplate | None = None
         self._loading = False
         self._ensure_default_template()
@@ -94,6 +100,14 @@ class LabelDesignerPanel(QWidget):
         save_button = QPushButton("ذخیره قالب")
         save_button.clicked.connect(self.save_template)
         toolbar.addWidget(save_button)
+
+        self.records_button = QPushButton("انتخاب بردها (۰)")
+        self.records_button.clicked.connect(self.select_print_records)
+        toolbar.addWidget(self.records_button)
+
+        self.sheet_button = QPushButton("تنظیم کاغذ A4")
+        self.sheet_button.clicked.connect(self.edit_sheet_layout)
+        toolbar.addWidget(self.sheet_button)
 
         export_button = QPushButton("خروجی PDF")
         export_button.clicked.connect(self.export_pdf)
@@ -447,38 +461,113 @@ class LabelDesignerPanel(QWidget):
         self.canvas.set_template(self.template, _SAMPLE_DATA)
         self._selection_changed("")
 
+    def select_print_records(self) -> None:
+        try:
+            records = self.board_repository.list_records(limit=5000)
+        except Exception as exc:  # noqa: BLE001 - display inventory read errors
+            QMessageBox.warning(
+                self, "موجودی بردها", f"خواندن موجودی ناموفق بود: {type(exc).__name__}: {exc}"
+            )
+            return
+        if not records:
+            QMessageBox.information(
+                self,
+                "موجودی خالی است",
+                "هنوز بردی در موجودی ثبت نشده است. ابتدا از تب شناسایی برد، یک برد را ثبت کنید.",
+            )
+            return
+
+        dialog = PrintRecordsDialog(records, self.selected_board_ids, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.selected_board_ids = dialog.selected_ids()
+        self.records_button.setText(f"انتخاب بردها ({len(self.selected_board_ids)})")
+        self.status.setText(
+            f"{len(self.selected_board_ids)} برد برای چاپ انتخاب شده است."
+            if self.selected_board_ids
+            else "هیچ بردی برای چاپ انتخاب نشده است."
+        )
+
+    def edit_sheet_layout(self) -> None:
+        dialog = SheetSetupDialog(self.sheet_layout, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        self.sheet_layout = dialog.to_layout()
+        self.sheet_button.setText(
+            f"تنظیم کاغذ {self.sheet_layout.page_width_mm:g}×{self.sheet_layout.page_height_mm:g}"
+        )
+        self.status.setText("تنظیمات کاغذ و چیدمان برای چاپ بعدی اعمال شد.")
+
+    def _selected_record_data(self) -> list[dict[str, str]]:
+        if not self.selected_board_ids:
+            return []
+        records = self.board_repository.list_records(limit=5000)
+        by_id = {record.id: record for record in records}
+        return [
+            by_id[board_id].to_template_data()
+            for board_id in self.selected_board_ids
+            if board_id in by_id
+        ]
+
     def export_pdf(self) -> None:
         if self.template is None:
+            return
+        records = self._selected_record_data()
+        if not records:
+            QMessageBox.information(
+                self,
+                "انتخاب بردها",
+                "برای خروجی PDF ابتدا از دکمه «انتخاب بردها» یک یا چند برد را انتخاب کنید.",
+            )
             return
         output_path, _ = QFileDialog.getSaveFileName(
             self, "خروجی PDF", f"{self.template.template_id}.pdf", "PDF files (*.pdf)"
         )
         if not output_path:
             return
-        layout = SheetLayout()
         try:
-            count = export_sheet_pdf(output_path, self.template, [_SAMPLE_DATA], layout)
-        except Exception as exc:  # noqa: BLE001
+            count = export_sheet_pdf(
+                output_path, self.template, records, self.sheet_layout
+            )
+            columns, rows = self.sheet_layout.fit_grid(
+                self.template.width_mm, self.template.height_mm
+            )
+            pages = (len(records) + (columns * rows) - 1) // (columns * rows)
+        except Exception as exc:  # noqa: BLE001 - report rendering and filesystem errors
             QMessageBox.critical(
                 self, "ساخت PDF", f"خروجی PDF ساخته نشد: {type(exc).__name__}: {exc}"
             )
             return
         QMessageBox.information(
-            self, "PDF آماده شد", f"{count} لیبل نمونه در فایل زیر قرار گرفت:\n{output_path}"
+            self,
+            "PDF آماده شد",
+            f"{count} لیبل در {pages} صفحه ساخته شد.\\n{output_path}",
         )
 
     def print_current(self) -> None:
         if self.template is None:
+            return
+        records = self._selected_record_data()
+        if not records:
+            QMessageBox.information(
+                self,
+                "انتخاب بردها",
+                "برای چاپ ابتدا از دکمه «انتخاب بردها» یک یا چند برد را انتخاب کنید.",
+            )
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         dialog = QPrintDialog(printer, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            count = print_sheet(printer, self.template, [_SAMPLE_DATA], SheetLayout())
-        except Exception as exc:  # noqa: BLE001
+            count = print_sheet(
+                printer, self.template, records, self.sheet_layout
+            )
+        except Exception as exc:  # noqa: BLE001 - report printer and rendering errors
             QMessageBox.critical(
                 self, "چاپ", f"چاپ انجام نشد: {type(exc).__name__}: {exc}"
             )
             return
-        self.status.setText(f"{count} لیبل نمونه به صف چاپگر ارسال شد.")
+        self.status.setText(
+            f"{count} لیبل برای چاپ به صف پرینتر ارسال شد."
+        )
