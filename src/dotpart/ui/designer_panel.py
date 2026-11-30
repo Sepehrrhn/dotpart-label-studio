@@ -586,7 +586,7 @@ class LabelDesignerPanel(QWidget):
         if calibration_dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
-            saved = self.printer_profiles.save(calibration_dialog.to_profile())
+            self.printer_profiles.save(calibration_dialog.to_profile())
         except Exception as exc:  # noqa: BLE001 - report local profile write errors
             QMessageBox.critical(
                 self, "ذخیره کالیبراسیون", f"پروفایل ذخیره نشد: {type(exc).__name__}: {exc}"
