@@ -70,7 +70,7 @@ def normalize_irecv_values(
     )
 
     ecid_value = _parse_hex(values.get("ECID"))
-    ecid = f"{ecid_value:X}" if ecid_value is not None else None
+    ecid = str(ecid_value) if ecid_value is not None else None
     product_type = getattr(profile, "product_type", None)
     device_name = getattr(profile, "display_name", None)
     hardware_model = getattr(profile, "hardware_model", None)
