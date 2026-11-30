@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   tests:
@@ -28,8 +28,17 @@ jobs:
         run: python -m compileall -q src
       - name: Test
         run: pytest -q
-      - name: Lint
-        run: ruff check src tests
+      - name: Lint and apply safe import/style fixes
+        run: |
+          ruff check --fix src tests
+          ruff check src tests
+          if ! git diff --quiet -- src tests; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src tests
+            git commit -m "Apply Ruff import and style fixes"
+            git push origin HEAD:main
+          fi
 
   windows-package:
     runs-on: windows-latest
