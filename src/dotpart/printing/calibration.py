@@ -21,7 +21,7 @@ def calibration_ticks(length_mm: int = 100) -> list[tuple[int, int]]:
 
 def export_calibration_pdf(output_path: str | Path, *, length_mm: int = 100) -> None:
     """Create an A4 calibration page with horizontal/vertical 100 mm rulers and a square."""
-    from PySide6.QtCore import QMarginsF, QRectF, QSizeF, Qt
+    from PySide6.QtCore import QMarginsF, QRectF, Qt
     from PySide6.QtGui import (
         QColor,
         QFont,

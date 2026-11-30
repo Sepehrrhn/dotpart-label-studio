@@ -16,6 +16,7 @@ src/dotpart/device/normalizer.py
 src/dotpart/device/presentation.py
 src/dotpart/device/recovery.py
 src/dotpart/printing/__init__.py
+src/dotpart/printing/calibration.py
 src/dotpart/printing/document.py
 src/dotpart/printing/renderer.py
 src/dotpart/printing/sheet.py
@@ -48,6 +49,8 @@ tests/test_default_label_preset.py
 tests/test_device_normalizer.py
 tests/test_device_panel.py
 tests/test_label_templates.py
+tests/test_print_calibration.py
 tests/test_recovery_detection.py
 tests/test_sheet_layout.py
+tests/test_template_assets.py
 tests/test_template_bindings.py
