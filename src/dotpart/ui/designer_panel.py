@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtGui import QFont
-from PySide6.QtPrintSupport import QPrintDialog, QPrinter
+from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrinterInfo
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -550,24 +550,30 @@ class LabelDesignerPanel(QWidget):
         )
 
     def calibrate_printer(self) -> None:
-        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        try:
-            configure_printer(printer, self.sheet_layout)
-        except Exception as exc:  # noqa: BLE001 - handle unsupported custom media
-            QMessageBox.warning(
-                self, "تنظیم چاپگر", f"تنظیم صفحه برای چاپگر ناموفق بود: {type(exc).__name__}: {exc}"
+        available_printers = QPrinterInfo.availablePrinters()
+        printer_names = [info.printerName().strip() for info in available_printers if info.printerName().strip()]
+        if not printer_names:
+            QMessageBox.information(
+                self,
+                "چاپگر پیدا نشد",
+                "ویندوز هیچ چاپگر نصب‌شده‌ای گزارش نکرد. ابتدا چاپگر را در Windows اضافه کنید.",
             )
             return
 
-        print_dialog = QPrintDialog(printer, self)
-        if print_dialog.exec() != QDialog.DialogCode.Accepted:
+        default_printer = QPrinterInfo.defaultPrinter().printerName().strip()
+        initial_index = printer_names.index(default_printer) if default_printer in printer_names else 0
+        selected_name, accepted = QInputDialog.getItem(
+            self,
+            "انتخاب چاپگر برای کالیبراسیون",
+            "ابتدا برگه کالیبراسیون را با PDF Reader و گزینه Actual Size چاپ کنید. سپس چاپگر مربوط را انتخاب کنید:",
+            printer_names,
+            initial_index,
+            False,
+        )
+        if not accepted or not selected_name:
             return
 
-        printer_name = printer.printerName().strip()
-        if not printer_name:
-            QMessageBox.warning(self, "انتخاب چاپگر", "نام چاپگر دریافت نشد.")
-            return
-
+        printer_name = selected_name.strip()
         try:
             current = self.printer_profiles.load(printer_name)
         except Exception as exc:  # noqa: BLE001 - report invalid local profile
