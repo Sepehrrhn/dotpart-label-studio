@@ -54,7 +54,7 @@ class TemplateRepository:
         with path.open("r", encoding="utf-8") as stream:
             data = json.load(stream)
         if not isinstance(data, dict):
-            raise ValueError("Template JSON must contain an object.")
+            raise TypeError("Template JSON must contain an object.")
         template = LabelTemplate.from_dict(data)
         if template.template_id != template_id:
             raise ValueError("Template file name does not match its template_id.")
