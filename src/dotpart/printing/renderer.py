@@ -44,7 +44,8 @@ class LabelRenderer:
         painter.restore()
 
     def _render_element(self, painter: Any, element: LabelElement, data: dict[str, Any], rect_type: Any) -> None:
-        from PySide6.QtGui import QColor, QImage, QPen
+        from PySide6.QtCore import Qt
+        from PySide6.QtGui import QColor, QFont, QImage, QPen
 
         rect = rect_type(
             element.x_mm, element.y_mm, element.width_mm, element.height_mm
