@@ -35,6 +35,8 @@ if ($Signature.Status -ne "Valid" -or $Signature.SignerCertificate.Subject -notm
     --collect-all usb `
     --collect-all libusb_package `
     --collect-all segno `
+    --collect-all barcode `
+    --collect-all PIL `
     --collect-all openpyxl `
     src\dotpart\app.py
 
