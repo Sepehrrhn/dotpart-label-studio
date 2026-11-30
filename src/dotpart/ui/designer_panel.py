@@ -24,7 +24,12 @@ from PySide6.QtWidgets import (
 )
 
 from dotpart.database import BoardRepository
-from dotpart.printing import SheetLayout, export_sheet_pdf, print_sheet
+from dotpart.printing import (
+    SheetLayout,
+    export_calibration_pdf,
+    export_sheet_pdf,
+    print_sheet,
+)
 from dotpart.templates import LabelElement, LabelTemplate, TemplateRepository
 from dotpart.templates.presets import create_default_board_template
 from dotpart.ui.designer_canvas import LabelCanvas
@@ -108,6 +113,10 @@ class LabelDesignerPanel(QWidget):
         self.sheet_button = QPushButton("تنظیم کاغذ A4")
         self.sheet_button.clicked.connect(self.edit_sheet_layout)
         toolbar.addWidget(self.sheet_button)
+
+        calibration_button = QPushButton("برگه کالیبراسیون")
+        calibration_button.clicked.connect(self.export_calibration)
+        toolbar.addWidget(calibration_button)
 
         export_button = QPushButton("خروجی PDF")
         export_button.clicked.connect(self.export_pdf)
@@ -506,6 +515,31 @@ class LabelDesignerPanel(QWidget):
             return
         self.canvas.set_template(self.template, _SAMPLE_DATA)
         self._selection_changed("")
+
+    def export_calibration(self) -> None:
+        output_path, _ = QFileDialog.getSaveFileName(
+            self,
+            "ذخیره برگه کالیبراسیون چاپگر",
+            "dotpart-printer-calibration.pdf",
+            "PDF files (*.pdf)",
+        )
+        if not output_path:
+            return
+        try:
+            export_calibration_pdf(output_path, length_mm=100)
+        except Exception as exc:  # noqa: BLE001 - report PDF and filesystem failures
+            QMessageBox.critical(
+                self,
+                "کالیبراسیون چاپگر",
+                f"برگه کالیبراسیون ساخته نشد: {type(exc).__name__}: {exc}",
+            )
+            return
+        QMessageBox.information(
+            self,
+            "برگه کالیبراسیون آماده شد",
+            "فایل PDF ساخته شد. هنگام چاپ، گزینه Actual Size یا 100% را انتخاب کنید و "
+            "Fit to Page را خاموش بگذارید. سپس هر دو خط‌کش باید دقیقاً 100 میلی‌متر باشند.",
+        )
 
     def select_print_records(self) -> None:
         try:
