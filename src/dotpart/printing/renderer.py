@@ -129,7 +129,7 @@ class LabelRenderer:
             buffer,
             kind="png",
             scale=8,
-            border=0,
+            border=4,
             dark=element.text_color,
             light=element.fill_color if element.fill_color.lower() != "transparent" else "#ffffff",
         )
