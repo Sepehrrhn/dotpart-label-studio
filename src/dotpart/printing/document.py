@@ -49,9 +49,8 @@ def export_sheet_pdf(
         capacity = _records_per_page(template, layout)
         total = 0
         for start in range(0, len(records), capacity):
-            if start:
-                if not writer.newPage():
-                    raise RuntimeError("Could not create the next PDF page.")
+            if start and not writer.newPage():
+                raise RuntimeError("Could not create the next PDF page.")
             batch = records[start : start + capacity]
             total += renderer.render_sheet(painter, template, batch, layout, page_rect)
         return total
@@ -91,9 +90,8 @@ def print_sheet(
         capacity = _records_per_page(template, layout)
         total = 0
         for start in range(0, len(records), capacity):
-            if start:
-                if not printer.newPage():
-                    raise RuntimeError("Could not advance the printer to the next page.")
+            if start and not printer.newPage():
+                raise RuntimeError("Could not advance the printer to the next page.")
             batch = records[start : start + capacity]
             total += renderer.render_sheet(painter, template, batch, layout, page_rect)
         return total
