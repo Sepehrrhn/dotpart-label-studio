@@ -18,6 +18,7 @@ src/dotpart/device/recovery.py
 src/dotpart/printing/__init__.py
 src/dotpart/printing/calibration.py
 src/dotpart/printing/document.py
+src/dotpart/printing/profiles.py
 src/dotpart/printing/renderer.py
 src/dotpart/printing/sheet.py
 src/dotpart/setup/__init__.py
@@ -35,6 +36,7 @@ src/dotpart/ui/designer_panel.py
 src/dotpart/ui/device_panel.py
 src/dotpart/ui/inventory_panel.py
 src/dotpart/ui/print_records_dialog.py
+src/dotpart/ui/printer_calibration_dialog.py
 src/dotpart/ui/setup_wizard.py
 src/dotpart/ui/sheet_setup_dialog.py
 src/dotpart_label_studio.egg-info/PKG-INFO
@@ -48,8 +50,10 @@ tests/test_board_template_data.py
 tests/test_default_label_preset.py
 tests/test_device_normalizer.py
 tests/test_device_panel.py
+tests/test_installer_sources.py
 tests/test_label_templates.py
 tests/test_print_calibration.py
+tests/test_printer_profiles.py
 tests/test_recovery_detection.py
 tests/test_sheet_layout.py
 tests/test_template_assets.py
