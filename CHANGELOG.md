@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.1
+- Fix differential updates for valid 0.1.0 installations whose executable was built from a different CI build.
+- Verify the Inno Setup AppId, Windows DisplayVersion and registered install location instead of requiring an identical baseline executable hash.
+- Keep SHA-256 verification mandatory for every packaged file and the final 0.2.1 executable.
+- Detect the actual registered installation directory, including non-default install locations.
+- Retain pre-update backups and rollback handling.
+
+# Changelog
+
 ## 0.2.0
 - Replaced the wide 11-column device result table with responsive, selectable device cards; all identification fields remain readable without horizontal scrolling.
 - Refreshed the main application shell, tab styling, status surface and default window dimensions for normal-window use.

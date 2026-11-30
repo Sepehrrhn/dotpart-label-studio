@@ -1,5 +1,5 @@
 param(
-    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "Programs\Dotpart Label Studio")
+    [string]$InstallDir
 )
 
 $ErrorActionPreference = "Stop"
@@ -10,14 +10,67 @@ if (-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) {
 }
 
 $manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
-if ($manifest.formatVersion -ne 1 -or $manifest.appName -ne "Dotpart Label Studio") {
-    throw "This update package format or application name is not supported."
+$expectedAppId = "{B1E4A5CD-7D9D-4DF1-83FD-3C2E8B4F779A}"
+if (
+    $manifest.formatVersion -ne 2 -or
+    $manifest.appName -ne "Dotpart Label Studio" -or
+    $manifest.appId -ne $expectedAppId
+) {
+    throw "This update package is not a supported Dotpart Label Studio update."
 }
 
-$InstallDir = [IO.Path]::GetFullPath($InstallDir)
+$uninstallKeyName = "$($manifest.appId)_is1"
+$registrySubkey = "Software\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName"
+$registryPaths = @(
+    "HKCU:\$registrySubkey",
+    "HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName",
+    "HKLM:\$registrySubkey",
+    "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName"
+)
+
+$registration = $null
+$matchedRegistryPath = $null
+foreach ($registryPath in $registryPaths) {
+    if (-not (Test-Path -LiteralPath $registryPath)) {
+        continue
+    }
+
+    $candidate = Get-ItemProperty -LiteralPath $registryPath -ErrorAction SilentlyContinue
+    if (
+        $candidate.DisplayName -eq $manifest.appName -and
+        [string]$candidate.DisplayVersion -eq [string]$manifest.fromVersion
+    ) {
+        $registration = $candidate
+        $matchedRegistryPath = $registryPath
+        break
+    }
+}
+
+if ($null -eq $registration) {
+    throw "The installed application could not be verified as Dotpart Label Studio $($manifest.fromVersion). No files were changed. Check the installed version in Windows Apps & Features."
+}
+
+$registeredInstallDir = [string]$registration.InstallLocation
+if ([string]::IsNullOrWhiteSpace($registeredInstallDir)) {
+    throw "Windows confirms the app version, but its registered installation path is missing. No files were changed."
+}
+$registeredInstallDir = [IO.Path]::GetFullPath($registeredInstallDir).TrimEnd([char[]]@('\', '/'))
+
+if (-not [string]::IsNullOrWhiteSpace($InstallDir)) {
+    $requestedInstallDir = [IO.Path]::GetFullPath($InstallDir).TrimEnd([char[]]@('\', '/'))
+    if (-not [string]::Equals(
+        $requestedInstallDir,
+        $registeredInstallDir,
+        [StringComparison]::OrdinalIgnoreCase
+    )) {
+        throw "The requested install path does not match the verified Windows installation entry. No files were changed."
+    }
+}
+
+$InstallDir = $registeredInstallDir
 $executable = Join-Path $InstallDir "DotpartLabelStudio.exe"
 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-    throw "Dotpart Label Studio was not found in: $InstallDir"
+    throw "Dotpart Label Studio was not found in its registered installation directory: $InstallDir"
 }
 
 $running = Get-Process -Name "DotpartLabelStudio" -ErrorAction SilentlyContinue
@@ -36,18 +89,34 @@ function Resolve-SafePath([string]$Root, [string]$RelativePath) {
     $rootPath = [IO.Path]::GetFullPath($Root).TrimEnd([char[]]@('\', '/')) + '\'
     $candidate = [IO.Path]::GetFullPath((Join-Path $Root $normalized))
     if (-not $candidate.StartsWith($rootPath, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "The update manifest contains a path outside the installation directory."
+        throw "The update manifest contains a path outside the allowed directory."
     }
     return $candidate
 }
 
 $actualBaseHash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($actualBaseHash -ne $manifest.baseExecutableSha256) {
-    throw "This update is for version $($manifest.fromVersion), but the installed files do not match its verified base. Use the full installer for this installation."
+if ($actualBaseHash -ne [string]$manifest.baseExecutableSha256) {
+    Write-Warning (
+        "The installed 0.1.0 executable is from a different build than the updater's reference build. " +
+        "The exact Dotpart AppId, Windows DisplayVersion and registered install directory were verified. " +
+        "The update will continue after verifying every packaged file and the final executable."
+    )
+} else {
+    Write-Host "Verified reference build hash."
 }
 
 $entries = @($manifest.files)
 $deletions = @($manifest.delete)
+$mainExecutableEntry = $entries |
+    Where-Object { [string]$_.path -eq "DotpartLabelStudio.exe" } |
+    Select-Object -First 1
+if (
+    $null -eq $mainExecutableEntry -or
+    [string]$mainExecutableEntry.sha256 -ne [string]$manifest.targetExecutableSha256
+) {
+    throw "The update manifest does not contain a valid target executable entry."
+}
+
 $validatedFiles = @()
 foreach ($entry in $entries) {
     $source = Resolve-SafePath $PackageRoot ("files\" + [string]$entry.path)
@@ -65,6 +134,7 @@ foreach ($entry in $entries) {
         Target = $target
     }
 }
+
 $validatedDeletes = @()
 foreach ($relative in $deletions) {
     $validatedDeletes += [pscustomobject]@{
@@ -90,6 +160,7 @@ try {
             $created += $item.RelativePath
         }
     }
+
     foreach ($item in $validatedDeletes) {
         if (Test-Path -LiteralPath $item.Target -PathType Leaf) {
             $backup = Resolve-SafePath $backupRoot $item.RelativePath
@@ -105,6 +176,7 @@ try {
         Copy-Item -LiteralPath $item.Source -Destination $temporary -Force
         Move-Item -LiteralPath $temporary -Destination $item.Target -Force
     }
+
     foreach ($item in $validatedDeletes) {
         if (Test-Path -LiteralPath $item.Target -PathType Leaf) {
             Remove-Item -LiteralPath $item.Target -Force
@@ -112,7 +184,7 @@ try {
     }
 
     $updatedHash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($updatedHash -ne $manifest.targetExecutableSha256) {
+    if ($updatedHash -ne [string]$manifest.targetExecutableSha256) {
         throw "The updated executable did not pass its final SHA-256 check."
     }
 }
@@ -123,6 +195,7 @@ catch {
             Remove-Item -LiteralPath $target -Force
         }
     }
+
     foreach ($relative in $backedUp) {
         $source = Resolve-SafePath $backupRoot $relative
         $target = Resolve-SafePath $InstallDir $relative
@@ -136,6 +209,7 @@ catch {
 
 Write-Host ""
 Write-Host "Dotpart Label Studio updated successfully: $($manifest.fromVersion) -> $($manifest.toVersion)" -ForegroundColor Green
+Write-Host "Verified through Windows AppId, DisplayVersion and installation path."
 Write-Host "Your database, saved templates and user settings were not included in this update."
 Write-Host "A backup of replaced application files was saved at:"
 Write-Host $backupRoot

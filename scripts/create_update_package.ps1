@@ -3,9 +3,9 @@ param(
     [string]$BaselineSetup,
 
     [string]$NewBuildDir = "dist\DotpartLabelStudio",
-    [string]$OutputZip = "release\DotpartLabelStudio-Update-0.1.0-to-0.2.0-x64.zip",
+    [string]$OutputZip = "release\DotpartLabelStudio-Update-0.1.0-to-0.2.1-x64.zip",
     [string]$FromVersion = "0.1.0",
-    [string]$ToVersion = "0.2.0"
+    [string]$ToVersion = "0.2.1"
 )
 
 $ErrorActionPreference = "Stop"
@@ -86,11 +86,16 @@ try {
         }
     }
 
+    if (-not ($changedFiles | Where-Object { $_.path -eq "DotpartLabelStudio.exe" })) {
+        throw "The differential package must replace DotpartLabelStudio.exe."
+    }
+
     $baseExecutableHash = (Get-FileHash -LiteralPath $baseExecutable -Algorithm SHA256).Hash.ToLowerInvariant()
     $targetExecutableHash = (Get-FileHash -LiteralPath $newExecutable -Algorithm SHA256).Hash.ToLowerInvariant()
     $manifest = [ordered]@{
-        formatVersion = 1
+        formatVersion = 2
         appName = "Dotpart Label Studio"
+        appId = "{B1E4A5CD-7D9D-4DF1-83FD-3C2E8B4F779A}"
         fromVersion = $FromVersion
         toVersion = $ToVersion
         baseExecutableSha256 = $baseExecutableHash

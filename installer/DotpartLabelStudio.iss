@@ -1,5 +1,5 @@
 #define MyAppName "Dotpart Label Studio"
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.2.1"
 #define MyAppPublisher "Dotpart"
 #define MyAppExeName "DotpartLabelStudio.exe"
 
