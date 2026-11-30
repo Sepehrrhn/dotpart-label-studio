@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
 
 from dotpart.database import BoardRepository
 from dotpart.printing import (
-    PrinterCalibration,
     PrinterProfileRepository,
     SheetLayout,
     configure_printer,
