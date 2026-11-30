@@ -19,16 +19,7 @@ from PySide6.QtWidgets import (
 
 from dotpart.core.models import DetectedDevice
 from dotpart.device.detection import DetectionResult, detect_all_devices
-
-
-def format_reported_capacity(value: int | None) -> str:
-    """Format the device-reported byte count without presenting it as a guaranteed retail size."""
-    if value is None:
-        return "در دسترس نیست"
-    if value < 0:
-        return "مقدار نامعتبر"
-    gib = value / (1024 ** 3)
-    return f"{gib:.1f} GiB (گزارش دستگاه)"
+from dotpart.device.presentation import format_reported_capacity
 
 
 def _display(value: str | int | None) -> str:
