@@ -26,3 +26,26 @@ jobs:
         run: pytest -q
       - name: Lint
         run: ruff check src tests
+
+  windows-package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+      - name: Build Windows app and installer
+        shell: pwsh
+        run: |
+          .\scripts\build_windows.ps1
+          $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $Iscc)) { throw "Inno Setup compiler not found." }
+          & $Iscc installer\DotpartLabelStudio.iss
+      - name: Upload Windows installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DotpartLabelStudio-Windows-x64
+          path: release/*.exe
+          if-no-files-found: error
