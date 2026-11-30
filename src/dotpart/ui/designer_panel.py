@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
 
 from dotpart.database import BoardRepository
 from dotpart.printing import (
+    PrinterCalibration,
+    PrinterProfileRepository,
     SheetLayout,
     configure_printer,
     export_calibration_pdf,
@@ -35,6 +37,7 @@ from dotpart.templates import LabelElement, LabelTemplate, TemplateRepository
 from dotpart.templates.presets import create_default_board_template
 from dotpart.ui.designer_canvas import LabelCanvas
 from dotpart.ui.print_records_dialog import PrintRecordsDialog
+from dotpart.ui.printer_calibration_dialog import PrinterCalibrationDialog
 from dotpart.ui.sheet_setup_dialog import SheetSetupDialog
 
 _SAMPLE_DATA: dict[str, Any] = {
@@ -67,6 +70,7 @@ class LabelDesignerPanel(QWidget):
         super().__init__(parent)
         self.repository = TemplateRepository()
         self.board_repository = BoardRepository()
+        self.printer_profiles = PrinterProfileRepository()
         self.sheet_layout = SheetLayout()
         self.selected_board_ids: list[int] = []
         self.template: LabelTemplate | None = None
@@ -118,6 +122,10 @@ class LabelDesignerPanel(QWidget):
         calibration_button = QPushButton("برگه کالیبراسیون")
         calibration_button.clicked.connect(self.export_calibration)
         toolbar.addWidget(calibration_button)
+
+        printer_calibration_button = QPushButton("تنظیم چاپگر")
+        printer_calibration_button.clicked.connect(self.calibrate_printer)
+        toolbar.addWidget(printer_calibration_button)
 
         export_button = QPushButton("خروجی PDF")
         export_button.clicked.connect(self.export_pdf)
@@ -542,6 +550,45 @@ class LabelDesignerPanel(QWidget):
             "Fit to Page را خاموش بگذارید. سپس هر دو خط‌کش باید دقیقاً 100 میلی‌متر باشند.",
         )
 
+    def calibrate_printer(self) -> None:
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        try:
+            configure_printer(printer, self.sheet_layout)
+        except Exception as exc:  # noqa: BLE001 - handle unsupported custom media
+            QMessageBox.warning(
+                self, "تنظیم چاپگر", f"تنظیم صفحه برای چاپگر ناموفق بود: {type(exc).__name__}: {exc}"
+            )
+            return
+
+        print_dialog = QPrintDialog(printer, self)
+        if print_dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        printer_name = printer.printerName().strip()
+        if not printer_name:
+            QMessageBox.warning(self, "انتخاب چاپگر", "نام چاپگر دریافت نشد.")
+            return
+
+        try:
+            current = self.printer_profiles.load(printer_name)
+        except Exception as exc:  # noqa: BLE001 - report invalid local profile
+            QMessageBox.warning(
+                self, "پروفایل چاپگر", f"پروفایل قبلی خوانده نشد: {type(exc).__name__}: {exc}"
+            )
+            return
+
+        calibration_dialog = PrinterCalibrationDialog(printer_name, current, self)
+        if calibration_dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            saved = self.printer_profiles.save(calibration_dialog.to_profile())
+        except Exception as exc:  # noqa: BLE001 - report local profile write errors
+            QMessageBox.critical(
+                self, "ذخیره کالیبراسیون", f"پروفایل ذخیره نشد: {type(exc).__name__}: {exc}"
+            )
+            return
+        self.status.setText(f"کالیبراسیون چاپگر «{printer_name}» ذخیره شد.")
+
     def select_print_records(self) -> None:
         try:
             records = self.board_repository.list_records(limit=5000)
@@ -648,8 +695,13 @@ class LabelDesignerPanel(QWidget):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
+            profile = self.printer_profiles.load(printer.printerName().strip())
             count = print_sheet(
-                printer, self.template, records, self.sheet_layout
+                printer,
+                self.template,
+                records,
+                self.sheet_layout,
+                calibration=profile,
             )
         except Exception as exc:  # noqa: BLE001 - report printer and rendering errors
             QMessageBox.critical(
