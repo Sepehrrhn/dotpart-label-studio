@@ -15,7 +15,8 @@
 ### شناسایی برد
 - Normal Mode از طریق pymobiledevice3، usbmux و Lockdown.
 - Pairing خودکار غیرفعال است؛ برنامه برای ایجاد Pair Record یا مجبورکردن دستگاه به Trust اقدام نمی‌کند.
-- پایش اتصال و جداسازی USB؛ با اتصال برد جدید، اسکن به‌صورت خودکار آغاز می‌شود.
+- پایش خودکار اتصال و جداسازی USB هر ۲٫۵ ثانیه؛ از Probe خواندنی usbmux و libusb برای Normal/Recovery/DFU استفاده می‌شود و هر تغییر اتصال اسکن اطلاعات را آغاز می‌کند.
+- پایش دوره‌ای فقط امضای اتصال را می‌خواند؛ در هر نوبت Lockdown باز نمی‌کند و Pairing انجام نمی‌دهد.
 - اسکن خواندنی Recovery/DFU با PyUSB و libusb-package.
 - اطلاعات Recovery/DFU شامل ECID، CPID، BDID و در صورت تطبیق جدول دستگاه، ProductType و Hardware Model است.
 - اطلاعاتی که دستگاه ارائه نکند خالی باقی می‌ماند؛ IMEI، Region و Capacity در Recovery/DFU حدس زده نمی‌شوند.
@@ -63,7 +64,7 @@
 
 ## نصب و پیش‌نیاز USB
 
-Setup Wizard سرویس Apple Mobile Device را بررسی می‌کند. اگر WinGet نصب نباشد، تلاش می‌کند App Installer رسمی مایکروسافت را از نشانی https://aka.ms/getwinget دریافت و برای کاربر ثبت کند؛ سپس مشخصات بسته Apple Mobile Device Support را بررسی می‌کند و تنها در صورت تأیید Publisher به نام Apple Inc. نصب را ادامه می‌دهد.
+Setup Wizard سرویس Apple Mobile Device را بررسی می‌کند و در صورت نبودن یا متوقف‌بودن آن، آماده‌سازی خودکار را آغاز می‌کند. اگر WinGet نصب نباشد، تلاش می‌کند App Installer رسمی مایکروسافت را از نشانی https://aka.ms/getwinget دریافت و برای کاربر ثبت کند؛ سپس مشخصات بسته Apple Mobile Device Support را بررسی می‌کند و تنها در صورت تأیید Publisher به نام Apple Inc. نصب را ادامه می‌دهد.
 
 عملیات سیستمی از طریق پنجره استاندارد UAC ویندوز اجرا می‌شود. نصب‌کننده هیچ درایور Kernel مربوط به Apple، WinUSB یا libusbK را به‌صورت خودکار جایگزین نمی‌کند؛ این کار تا زمان آزمون روی برد واقعی و داشتن مسیر بازگشت ایمن غیرفعال است تا ارتباط 3uTools مختل نشود.
 

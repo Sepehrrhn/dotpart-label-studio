@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QGroupBox,
@@ -20,7 +20,12 @@ from PySide6.QtWidgets import (
 
 from dotpart.core.models import DetectedDevice
 from dotpart.database import BoardRepository
-from dotpart.device.detection import DetectionResult, detect_all_devices
+from dotpart.device.detection import (
+    DetectionResult,
+    detect_all_devices,
+    probe_device_presence,
+)
+from dotpart.device.monitor import presence_delta
 from dotpart.device.presentation import format_reported_capacity
 
 
@@ -37,6 +42,18 @@ class _DetectionWorker(QThread):
         try:
             self.completed.emit(asyncio.run(detect_all_devices(timeout_seconds=12.0)))
         except Exception as exc:  # noqa: BLE001 - prevent third-party USB errors from crashing the GUI
+            self.completed.emit(exc)
+
+
+class _PresenceWorker(QThread):
+    completed = Signal(object)
+
+    def run(self) -> None:
+        try:
+            self.completed.emit(
+                asyncio.run(probe_device_presence(timeout_seconds=2.5))
+            )
+        except Exception as exc:  # noqa: BLE001 - USB presence monitoring is best-effort
             self.completed.emit(exc)
 
 
@@ -62,9 +79,20 @@ class DevicePanel(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._worker: _DetectionWorker | None = None
+        self._presence_worker: _PresenceWorker | None = None
+        self._last_presence: set[tuple[str, ...]] | None = None
+        self._pending_auto_scan = False
         self._devices: list[DetectedDevice] = []
         self._repository = BoardRepository()
         self._build_ui()
+
+        # Presence probing only reads usbmux/libusb connection signatures.
+        # It never opens Lockdown or attempts pairing.
+        self._presence_timer = QTimer(self)
+        self._presence_timer.setInterval(2500)
+        self._presence_timer.timeout.connect(self._poll_device_presence)
+        self._presence_timer.start()
+        QTimer.singleShot(500, self._poll_device_presence)
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
@@ -82,7 +110,8 @@ class DevicePanel(QWidget):
         root.addLayout(header)
 
         self.status_label = QLabel(
-            "برای شروع، برد آیفون را با کابل USB متصل کنید و دکمه شناسایی را بزنید."
+            "پایش خودکار USB فعال است؛ با اتصال یا جداسازی برد در Normal، Recovery یا DFU، وضعیت شناسایی تازه می‌شود. "
+            "برای اسکن فوری می‌توانید از دکمه بالا استفاده کنید."
         )
         self.status_label.setWordWrap(True)
         self.status_label.setStyleSheet("color: #586477; padding: 4px 0;")
@@ -138,13 +167,53 @@ class DevicePanel(QWidget):
             QPlainTextEdit { background: white; border: 1px solid #dce1e8; border-radius: 8px; }
         """)
 
+    def _poll_device_presence(self) -> None:
+        if self._presence_worker is not None and self._presence_worker.isRunning():
+            return
+        worker = _PresenceWorker(self)
+        self._presence_worker = worker
+        worker.completed.connect(self._on_device_presence)
+        worker.finished.connect(
+            lambda current=worker: self._presence_worker_finished(current)
+        )
+        worker.start()
+
+    def _presence_worker_finished(self, worker: _PresenceWorker) -> None:
+        if self._presence_worker is worker:
+            self._presence_worker = None
+        worker.deleteLater()
+
+    def _on_device_presence(self, result: object) -> None:
+        if result is None or isinstance(result, Exception):
+            self._last_presence = None
+            return
+        current = {
+            tuple(signature)
+            for signature in result
+            if isinstance(signature, (tuple, list))
+        }
+        added, removed = presence_delta(current, self._last_presence)
+        self._last_presence = current
+        if added or removed:
+            self._pending_auto_scan = True
+            if self._worker is None or not self._worker.isRunning():
+                self._start_detection(automatic=True)
+
     def detect_devices(self) -> None:
+        self._start_detection(automatic=False)
+
+    def _start_detection(self, *, automatic: bool) -> None:
         if self._worker is not None and self._worker.isRunning():
             return
+        self._pending_auto_scan = False
         self.detect_button.setEnabled(False)
         self.save_button.setEnabled(False)
         self.progress.show()
-        self.status_label.setText("در حال بررسی سرویس اپل و اسکن رابط USB...")
+        self.status_label.setText(
+            "تغییر وضعیت USB شناسایی شد؛ در حال خواندن اطلاعات قابل‌دسترسی..."
+            if automatic
+            else "در حال بررسی سرویس اپل و اسکن رابط USB..."
+        )
         self.details.clear()
         worker = _DetectionWorker(self)
         self._worker = worker
@@ -156,6 +225,8 @@ class DevicePanel(QWidget):
         if self._worker is worker:
             self._worker = None
         worker.deleteLater()
+        if self._pending_auto_scan:
+            QTimer.singleShot(200, lambda: self._start_detection(automatic=True))
 
     def _show_result(self, result: object) -> None:
         self.progress.hide()
@@ -192,7 +263,7 @@ class DevicePanel(QWidget):
                 "اطلاعاتی که در دسترس نبودند حدس زده نشده‌اند. برای برد Activation Lock، "
                 "ممکن است Lockdown بدون Pairing برخی فیلدها را ارائه نکند."
             )
-        self.details.setPlainText("\\n".join(warnings) if warnings else "هشداری گزارش نشد.")
+        self.details.setPlainText("\n".join(warnings) if warnings else "هشداری گزارش نشد.")
 
     def _append_device(self, device: DetectedDevice) -> None:
         row = self.table.rowCount()

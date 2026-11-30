@@ -10,11 +10,11 @@
 - استخراج ECID، CPID، BDID و تطبیق با جدول IRECV_DEVICES.
 - نرمال‌سازی اطلاعات Lockdown و ماسک شناسه‌ها در گزارش تشخیصی.
 - پنل گرافیکی شناسایی و ثبت رکورد در موجودی.
-- پایش اتصال و جداسازی USB؛ اسکن خودکار هنگام تغییر وضعیت دستگاه.
+- پایش اتصال و جداسازی USB هر ۲٫۵ ثانیه با Probe سبک usbmux/libusb؛ اسکن کامل فقط هنگام تغییر واقعی اتصال انجام می‌شود و polling هیچ Lockdown یا Pairing اجرا نمی‌کند.
 - جلوگیری از ثبت مجدد برد با IMEI/Serial/ECID تکراری.
 
 ### Setup
-- Setup Wizard برای بررسی وضعیت Apple Mobile Device Service.
+- Setup Wizard برای بررسی وضعیت Apple Mobile Device Service و آغاز خودکار نصب/فعال‌سازی در صورت نبودن یا متوقف‌بودن سرویس.
 - راه‌اندازی WinGet از App Installer رسمی مایکروسافت در صورت نبودن.
 - بررسی ناشر بسته Apple Mobile Device Support پیش از نصب.
 - اجرای عملیات سیستمی از طریق UAC.

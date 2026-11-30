@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QDialog,
@@ -40,8 +40,11 @@ class SetupWizard(QDialog):
         self.setMinimumSize(720, 560)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self._worker: _InstallWorker | None = None
+        self._auto_install_attempted = False
         self._build_ui()
         self.refresh_checks()
+        # Start prerequisite setup automatically when Apple USB support is missing.
+        QTimer.singleShot(700, self._auto_install_missing_prerequisite)
 
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
@@ -51,7 +54,8 @@ class SetupWizard(QDialog):
 
         intro = QLabel(
             "برنامه مستقل است و Python یا کتابخانه‌های آن را جداگانه نصب نمی‌کنید. "
-            "این مرحله فقط پیش‌نیازهای ارتباط USB اپل را بررسی می‌کند."
+            "اگر سرویس USB اپل آماده نباشد، آماده‌سازی آن به‌صورت خودکار آغاز می‌شود. "
+            "در صورت نیاز فقط تأیید استاندارد UAC ویندوز لازم است."
         )
         intro.setWordWrap(True)
         root.addWidget(intro)
@@ -121,6 +125,21 @@ class SetupWizard(QDialog):
         self.install_button.setEnabled(bool(service_check and service_check.can_auto_install))
         self.log.appendPlainText("بررسی پیش‌نیازها انجام شد.")
 
+    def _auto_install_missing_prerequisite(self) -> None:
+        if self._auto_install_attempted:
+            return
+        self._auto_install_attempted = True
+        checks = check_prerequisites()
+        service_check = next(
+            (check for check in checks if check.key == "apple_mobile_device_service"),
+            None,
+        )
+        if service_check and service_check.can_auto_install:
+            self.log.appendPlainText(
+                "پیش‌نیاز USB اپل آماده نیست؛ نصب/فعال‌سازی خودکار آغاز می‌شود."
+            )
+            self._start_apple_support_install()
+
     def install_apple_support(self) -> None:
         answer = QMessageBox.question(
             self,
@@ -133,6 +152,11 @@ class SetupWizard(QDialog):
             QMessageBox.StandardButton.Yes,
         )
         if answer != QMessageBox.StandardButton.Yes:
+            return
+        self._start_apple_support_install()
+
+    def _start_apple_support_install(self) -> None:
+        if self._worker is not None and self._worker.isRunning():
             return
         self.install_button.setEnabled(False)
         self.refresh_button.setEnabled(False)

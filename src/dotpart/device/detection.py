@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 
 from dotpart.core.models import DetectedDevice
@@ -10,6 +11,8 @@ from dotpart.device.recovery import (
     classify_apple_product_id,
     detect_recovery_mode_devices,
 )
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -182,8 +185,8 @@ async def probe_device_presence(timeout_seconds: float = 4.0) -> tuple[tuple[str
                         str(serial),
                     )
                 )
-    except Exception:  # noqa: BLE001 - absence of usbmux must not disable DFU probing
-        pass
+    except Exception as exc:  # noqa: BLE001 - absence of usbmux must not disable DFU probing
+        LOGGER.debug("usbmux presence probe failed: %s", type(exc).__name__)
 
     try:
         import libusb_package
@@ -213,8 +216,8 @@ async def probe_device_presence(timeout_seconds: float = 4.0) -> tuple[tuple[str
                         str(serial_descriptor or ""),
                     )
                 )
-    except Exception:  # noqa: BLE001 - optional libusb/driver availability
-        pass
+    except Exception as exc:  # noqa: BLE001 - optional libusb/driver availability
+        LOGGER.debug("libusb presence probe failed: %s", type(exc).__name__)
 
     return tuple(sorted(signature))
 

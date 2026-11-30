@@ -25,3 +25,8 @@ installer/prereqs/*.exe
 *.plist
 # Keep template examples only; exclude user-created templates.
 user_templates/
+
+# Generated Python packaging metadata and local build environments
+*.egg-info/
+.build-venv/
+*.dist-info/
