@@ -154,7 +154,7 @@ class SetupWizard(QDialog):
             QMessageBox.warning(self, "نصب کامل نشد", outcome.message)
         self.refresh_checks()
 
-    def closeEvent(self, event) -> None:  # noqa: N802 - Qt API signature
+    def closeEvent(self, event) -> None:
         if self._worker is not None and self._worker.isRunning():
             QMessageBox.information(self, "عملیات در حال اجراست", "لطفاً تا پایان عملیات نصب صبر کنید.")
             event.ignore()
