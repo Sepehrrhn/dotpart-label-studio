@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
 import re
+from collections.abc import Mapping
 from typing import Any
 
 from dotpart.core.models import DetectedDevice
@@ -37,7 +37,7 @@ def normalize_lockdown_values(values: Mapping[str, Any], *, udid: str | None = N
     A missing value is deliberately left blank. The app must not infer the IMEI,
     sales region, or marketed capacity from the product name.
     """
-    keys = sorted(str(k) for k in values.keys())
+    keys = sorted(str(key) for key in values)
     ecid = _first(values, "UniqueChipID", "ECID")
     if ecid is not None:
         ecid = str(ecid)
@@ -61,5 +61,6 @@ def normalize_lockdown_values(values: Mapping[str, Any], *, udid: str | None = N
         ecid=ecid,
         device_class=_first(values, "DeviceClass"),
         activation_state=_first(values, "ActivationState"),
+        connection_mode="Normal",
         raw_keys_available=keys,
     )
