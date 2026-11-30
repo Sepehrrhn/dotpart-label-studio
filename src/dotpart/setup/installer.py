@@ -61,15 +61,26 @@ def _run_elevated(
     info.nShow = 0  # SW_HIDE
 
     try:
-        started = bool(ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(info)))
+        shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        shell32.ShellExecuteExW.argtypes = [ctypes.POINTER(_ShellExecuteInfo)]
+        shell32.ShellExecuteExW.restype = wintypes.BOOL
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        started = bool(shell32.ShellExecuteExW(ctypes.byref(info)))
         if not started:
-            error_code = int(ctypes.windll.kernel32.GetLastError())
+            error_code = int(ctypes.get_last_error())
             if error_code == 1223:
                 return False, None, "درخواست دسترسی Administrator در پنجره UAC لغو شد."
             return False, None, f"Windows نتوانست عملیات را با دسترسی Administrator اجرا کند (کد {error_code})."
 
         wait_result = int(
-            ctypes.windll.kernel32.WaitForSingleObject(
+            kernel32.WaitForSingleObject(
                 info.hProcess, timeout_seconds * 1000
             )
         )
@@ -79,14 +90,14 @@ def _run_elevated(
             return False, None, "نظارت بر فرایند نصب ویندوز ناموفق بود."
 
         exit_code = wintypes.DWORD()
-        if not ctypes.windll.kernel32.GetExitCodeProcess(info.hProcess, ctypes.byref(exit_code)):
+        if not kernel32.GetExitCodeProcess(info.hProcess, ctypes.byref(exit_code)):
             return False, None, "دریافت نتیجه فرایند نصب ممکن نشد."
         return True, int(exit_code.value), ""
     except (AttributeError, OSError) as exc:
         return False, None, f"اجرای عملیات UAC ناموفق بود: {type(exc).__name__}."
     finally:
         if info.hProcess:
-            ctypes.windll.kernel32.CloseHandle(info.hProcess)
+            kernel32.CloseHandle(info.hProcess)
 
 
 class PrerequisiteInstaller:
