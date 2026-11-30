@@ -16,7 +16,7 @@ dependencies = [
   "libusb-package>=1.0.30,<2",
   "pyusb>=1.2,<2",
   "openpyxl>=3.1,<4",
-  "segno>=1.6,<2",
+  "segno>=1.6,<2",\n  "python-barcode[images]>=0.15,<1",
 ]
 
 [project.optional-dependencies]
