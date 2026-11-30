@@ -6,6 +6,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from typing import ClassVar
 
 from dotpart.core.paths import templates_dir
 from dotpart.templates.models import LabelTemplate
@@ -14,7 +15,7 @@ from dotpart.templates.models import LabelTemplate
 class TemplateRepository:
     """Versioned JSON templates with self-contained image assets per template."""
 
-    _IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif"}
+    _IMAGE_EXTENSIONS: ClassVar[frozenset[str]] = frozenset({".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif"})
 
     def __init__(self, root: str | Path | None = None) -> None:
         self.root = Path(root) if root is not None else templates_dir()
