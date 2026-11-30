@@ -3,7 +3,15 @@ from __future__ import annotations
 import sys
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QLabel,
+    QMainWindow,
+    QPushButton,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
 
 from dotpart import __version__
 from dotpart.setup.prerequisites import (
@@ -11,8 +19,8 @@ from dotpart.setup.prerequisites import (
     apple_mobile_device_service_state,
     check_prerequisites,
 )
-from dotpart.ui.device_panel import DevicePanel
 from dotpart.ui.designer_panel import LabelDesignerPanel
+from dotpart.ui.device_panel import DevicePanel
 from dotpart.ui.inventory_panel import InventoryPanel
 from dotpart.ui.setup_wizard import SetupWizard
 
