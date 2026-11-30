@@ -68,16 +68,6 @@ def export_sheet_pdf(
         raise RuntimeError("Could not start the PDF painter.")
     try:
         page_rect = painter.viewport()
-        if calibration is not None:
-            calibration.validate()
-            if calibration.printer_name != printer.printerName().strip():
-                raise ValueError("Calibration profile belongs to a different printer.")
-            pixels_per_mm = printer.resolution() / 25.4
-            painter.translate(
-                calibration.offset_x_mm * pixels_per_mm,
-                calibration.offset_y_mm * pixels_per_mm,
-            )
-            painter.scale(calibration.scale_x, calibration.scale_y)
         renderer = LabelRenderer()
         capacity = _records_per_page(template, layout)
         total = 0
@@ -109,6 +99,16 @@ def print_sheet(
         raise RuntimeError("Could not start the printer painter.")
     try:
         page_rect = painter.viewport()
+        if calibration is not None:
+            calibration.validate()
+            if calibration.printer_name != printer.printerName().strip():
+                raise ValueError("Calibration profile belongs to a different printer.")
+            pixels_per_mm = printer.resolution() / 25.4
+            painter.translate(
+                calibration.offset_x_mm * pixels_per_mm,
+                calibration.offset_y_mm * pixels_per_mm,
+            )
+            painter.scale(calibration.scale_x, calibration.scale_y)
         renderer = LabelRenderer()
         capacity = _records_per_page(template, layout)
         total = 0
