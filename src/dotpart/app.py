@@ -29,7 +29,6 @@ class MainWindow(QMainWindow):
         subtitle = QLabel("شناسایی برد آیفون، مدیریت اطلاعات و چاپ لیبل")
         subtitle.setStyleSheet("font-size: 15px; color: #596579;")
 
-        toolbar = QVBoxLayout()
         setup_button = QPushButton("بررسی پیش‌نیازها و تنظیمات USB")
         setup_button.setMinimumHeight(36)
         setup_button.clicked.connect(self.open_setup)
