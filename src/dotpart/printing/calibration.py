@@ -96,7 +96,11 @@ def export_calibration_pdf(output_path: str | Path, *, length_mm: int = 100) -> 
                     Qt.AlignmentFlag.AlignHCenter,
                     str(position),
                 )
-        painter.drawText(QRectF(x0, y0 - 13, length_mm, 5), "HORIZONTAL — 100 mm")
+        painter.drawText(
+            QRectF(x0, y0 - 13, length_mm, 5),
+            Qt.AlignmentFlag.AlignLeft,
+            "HORIZONTAL — 100 mm",
+        )
 
         # Vertical ruler
         x1, y1 = 25.0, 95.0
@@ -115,7 +119,11 @@ def export_calibration_pdf(output_path: str | Path, *, length_mm: int = 100) -> 
         painter.save()
         painter.translate(x1 + 18, y1 + length_mm / 2)
         painter.rotate(90)
-        painter.drawText(QRectF(-length_mm / 2, -3, length_mm, 5), "VERTICAL — 100 mm")
+        painter.drawText(
+            QRectF(-length_mm / 2, -3, length_mm, 5),
+            Qt.AlignmentFlag.AlignHCenter,
+            "VERTICAL — 100 mm",
+        )
         painter.restore()
 
         # Exact square used to verify both axes independently.
