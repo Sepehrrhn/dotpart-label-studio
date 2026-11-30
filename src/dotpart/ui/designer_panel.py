@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
+    QDialog,
+    QFontComboBox,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -42,13 +42,13 @@ _SAMPLE_DATA: dict[str, Any] = {
 }
 
 
-def _spin(minimum: float, maximum: float, value: float) -> QDoubleSpinBox:
+def _spin(minimum: float, maximum: float, value: float, suffix: str = " mm") -> QDoubleSpinBox:
     control = QDoubleSpinBox()
     control.setRange(minimum, maximum)
     control.setDecimals(2)
     control.setSingleStep(0.25)
     control.setValue(value)
-    control.setSuffix(" mm")
+    control.setSuffix(suffix)
     return control
 
 
@@ -76,6 +76,12 @@ class LabelDesignerPanel(QWidget):
         heading.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
         toolbar.addWidget(heading)
         toolbar.addStretch(1)
+
+        self.template_name_edit = QLineEdit()
+        self.template_name_edit.setPlaceholderText("نام قالب")
+        self.template_name_edit.setMaximumWidth(170)
+        self.template_name_edit.textChanged.connect(self._template_name_changed)
+        toolbar.addWidget(self.template_name_edit)
 
         self.template_combo = QComboBox()
         self.template_combo.setMinimumWidth(210)
@@ -148,7 +154,10 @@ class LabelDesignerPanel(QWidget):
         self.element_y = _spin(0, 500, 1)
         self.element_width = _spin(0.1, 500, 10)
         self.element_height = _spin(0.1, 500, 4)
-        self.font_size = _spin(1, 200, 7)
+        self.font_size = _spin(1, 200, 7, " pt")
+        self.rotation = _spin(-360, 360, 0, "°")
+        self.border_width = _spin(0, 10, 0, " mm")
+        self.font_family = QFontComboBox()
         self.text_color = QLineEdit("#111111")
         self.fill_color = QLineEdit("#ffffff")
         self.bold = QCheckBox("ضخیم")
@@ -165,6 +174,9 @@ class LabelDesignerPanel(QWidget):
         element_form.addRow("عرض:", self.element_width)
         element_form.addRow("ارتفاع:", self.element_height)
         element_form.addRow("اندازه فونت:", self.font_size)
+        element_form.addRow("نوع فونت:", self.font_family)
+        element_form.addRow("چرخش:", self.rotation)
+        element_form.addRow("ضخامت کادر:", self.border_width)
         element_form.addRow("رنگ متن:", self.text_color)
         element_form.addRow("رنگ زمینه:", self.fill_color)
         element_form.addRow("", self.bold)
@@ -192,8 +204,11 @@ class LabelDesignerPanel(QWidget):
             self.element_width,
             self.element_height,
             self.font_size,
+            self.rotation,
+            self.border_width,
         ):
             control.valueChanged.connect(self._apply_element_properties)
+        self.font_family.currentFontChanged.connect(self._apply_element_properties)
         self.bold.toggled.connect(self._apply_element_properties)
         self.alignment.currentIndexChanged.connect(self._apply_element_properties)
 
@@ -243,11 +258,16 @@ class LabelDesignerPanel(QWidget):
             return
 
         self._loading = True
+        self.template_name_edit.setText(self.template.name)
         self.page_width.setValue(self.template.width_mm)
         self.page_height.setValue(self.template.height_mm)
         self._loading = False
         self.canvas.set_template(self.template, _SAMPLE_DATA)
         self._selection_changed("")
+
+    def _template_name_changed(self, name: str) -> None:
+        if not self._loading and self.template is not None and name.strip():
+            self.template.name = name.strip()
 
     def create_template(self) -> None:
         name, accepted = QInputDialog.getText(
@@ -350,6 +370,9 @@ class LabelDesignerPanel(QWidget):
         self.element_width.setValue(element.width_mm)
         self.element_height.setValue(element.height_mm)
         self.font_size.setValue(element.font_size_pt)
+        self.font_family.setCurrentFont(QFont(element.font_family))
+        self.rotation.setValue(element.rotation_deg)
+        self.border_width.setValue(element.border_width_mm)
         self.text_color.setText(element.text_color)
         self.fill_color.setText(element.fill_color)
         self.bold.setChecked(element.bold)
@@ -370,6 +393,9 @@ class LabelDesignerPanel(QWidget):
         element.width_mm = self.element_width.value()
         element.height_mm = self.element_height.value()
         element.font_size_pt = self.font_size.value()
+        element.font_family = self.font_family.currentFont().family()
+        element.rotation_deg = self.rotation.value()
+        element.border_width_mm = self.border_width.value()
         element.text_color = self.text_color.text().strip() or "#111111"
         element.fill_color = self.fill_color.text().strip() or "#ffffff"
         element.bold = self.bold.isChecked()
@@ -447,7 +473,7 @@ class LabelDesignerPanel(QWidget):
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         dialog = QPrintDialog(printer, self)
-        if dialog.exec() != QPrintDialog.DialogCode.Accepted:
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
             count = print_sheet(printer, self.template, [_SAMPLE_DATA], SheetLayout())
