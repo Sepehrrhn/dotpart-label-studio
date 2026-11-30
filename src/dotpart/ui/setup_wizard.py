@@ -9,15 +9,15 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMessageBox,
-    QPushButton,
     QPlainTextEdit,
     QProgressBar,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 from dotpart.setup.installer import InstallOutcome, PrerequisiteInstaller
-from dotpart.setup.prerequisites import CheckStatus, check_prerequisites, start_apple_mobile_device_service
+from dotpart.setup.prerequisites import CheckStatus, check_prerequisites
 
 
 class _InstallWorker(QThread):
@@ -96,8 +96,9 @@ class SetupWizard(QDialog):
         """)
 
     def refresh_checks(self) -> None:
+        checks = check_prerequisites()
         self.check_list.clear()
-        for check in check_prerequisites():
+        for check in checks:
             marker = {
                 CheckStatus.READY: "●",
                 CheckStatus.MISSING: "○",
@@ -113,7 +114,11 @@ class SetupWizard(QDialog):
             else:
                 item.setForeground(Qt.GlobalColor.darkYellow)
             self.check_list.addItem(item)
-        self.install_button.setEnabled(any(c.can_auto_install for c in check_prerequisites() if c.key == "apple_mobile_device_service"))
+        service_check = next(
+            (check for check in checks if check.key == "apple_mobile_device_service"),
+            None,
+        )
+        self.install_button.setEnabled(bool(service_check and service_check.can_auto_install))
         self.log.appendPlainText("بررسی پیش‌نیازها انجام شد.")
 
     def install_apple_support(self) -> None:
