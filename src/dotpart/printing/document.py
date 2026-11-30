@@ -8,6 +8,11 @@ from dotpart.printing.sheet import SheetLayout
 from dotpart.templates.models import LabelTemplate
 
 
+def _records_per_page(template: LabelTemplate, layout: SheetLayout) -> int:
+    columns, rows = layout.fit_grid(template.width_mm, template.height_mm)
+    return columns * rows
+
+
 def export_sheet_pdf(
     output_path: str | Path,
     template: LabelTemplate,
@@ -16,10 +21,11 @@ def export_sheet_pdf(
     *,
     resolution_dpi: int = 300,
 ) -> int:
-    """Create one-page PDF using the same renderer as direct printer output."""
+    """Create a multi-page PDF using the same physical renderer as printer output."""
     from PySide6.QtCore import QMarginsF, QSizeF
     from PySide6.QtGui import QPageLayout, QPageSize, QPainter, QPdfWriter
 
+    template.validate()
     layout.validate()
     writer = QPdfWriter(str(output_path))
     writer.setResolution(resolution_dpi)
@@ -39,9 +45,16 @@ def export_sheet_pdf(
         raise RuntimeError("Could not start the PDF painter.")
     try:
         page_rect = painter.viewport()
-        return LabelRenderer().render_sheet(
-            painter, template, records, layout, page_rect
-        )
+        renderer = LabelRenderer()
+        capacity = _records_per_page(template, layout)
+        total = 0
+        for start in range(0, len(records), capacity):
+            if start:
+                if not writer.newPage():
+                    raise RuntimeError("Could not create the next PDF page.")
+            batch = records[start : start + capacity]
+            total += renderer.render_sheet(painter, template, batch, layout, page_rect)
+        return total
     finally:
         painter.end()
 
@@ -52,10 +65,11 @@ def print_sheet(
     records: list[dict[str, Any]],
     layout: SheetLayout,
 ) -> int:
-    """Render a sheet to an already-configured QPrinter (driver selected by caller)."""
+    """Render all records to an already-configured QPrinter, spanning as many pages as needed."""
     from PySide6.QtCore import QMarginsF, QSizeF
     from PySide6.QtGui import QPageLayout, QPageSize, QPainter
 
+    template.validate()
     layout.validate()
     printer.setPageSize(
         QPageSize(
@@ -73,8 +87,15 @@ def print_sheet(
         raise RuntimeError("Could not start the printer painter.")
     try:
         page_rect = painter.viewport()
-        return LabelRenderer().render_sheet(
-            painter, template, records, layout, page_rect
-        )
+        renderer = LabelRenderer()
+        capacity = _records_per_page(template, layout)
+        total = 0
+        for start in range(0, len(records), capacity):
+            if start:
+                if not printer.newPage():
+                    raise RuntimeError("Could not advance the printer to the next page.")
+            batch = records[start : start + capacity]
+            total += renderer.render_sheet(painter, template, batch, layout, page_rect)
+        return total
     finally:
         painter.end()
