@@ -129,8 +129,15 @@ async def detect_normal_mode_devices(
     elif results and all(not item.product_type for item in results):
         message = f"{len(results)} دستگاه USB دیده شد؛ اطلاعات کامل Lockdown در دسترس نیست."
         warnings.append(
-            "برای برد Activation Lock، محدودیت دسترسی Lockdown ممکن است مانع خواندن بعضی فیلدها شود."
+            (
+                "درخواست Trust موفق نشد یا دستگاه در وضعیت Setup Assistant/Activation Lock است؛ "
+                "محدودیت دسترسی Lockdown ممکن است مانع خواندن فیلدها شود."
+                if request_pairing
+                else "برای برد Activation Lock، محدودیت دسترسی Lockdown ممکن است مانع خواندن بعضی فیلدها شود."
+            )
         )
+    elif request_pairing:
+        message = "اتصال مورداعتماد برقرار شد؛ اطلاعاتی که Lockdown در این وضعیت ارائه می‌کند خوانده شد."
     else:
         message = f"{len(results)} دستگاه USB در حالت عادی شناسایی شد."
 
