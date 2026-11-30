@@ -47,9 +47,11 @@ class DevicePanel(QWidget):
         "نام دستگاه",
         "ProductType",
         "مدل Axxxx",
+        "Part Number",
         "ریجن",
         "ظرفیت گزارش‌شده",
         "IMEI",
+        "Serial",
         "ECID",
     )
 
@@ -127,16 +129,16 @@ class DevicePanel(QWidget):
         self.progress.show()
         self.status_label.setText("در حال بررسی سرویس اپل و اسکن رابط USB...")
         self.details.clear()
-        self._worker = _DetectionWorker(self)
-        self._worker.completed.connect(self._show_result)
-        self._worker.finished.connect(self._worker_finished)
-        self._worker.start()
+        worker = _DetectionWorker(self)
+        self._worker = worker
+        worker.completed.connect(self._show_result)
+        worker.finished.connect(lambda current=worker: self._worker_finished(current))
+        worker.start()
 
-    def _worker_finished(self) -> None:
-        worker = self._worker
-        self._worker = None
-        if worker is not None:
-            worker.deleteLater()
+    def _worker_finished(self, worker: _DetectionWorker) -> None:
+        if self._worker is worker:
+            self._worker = None
+        worker.deleteLater()
 
     def _show_result(self, result: object) -> None:
         self.progress.hide()
@@ -181,9 +183,11 @@ class DevicePanel(QWidget):
             _display(device.device_name or device.hardware_model),
             _display(device.product_type),
             _display(device.model_number),
+            _display(device.part_number),
             _display(device.region_code),
             format_reported_capacity(device.total_disk_capacity_bytes),
             _display(device.imei),
+            _display(device.serial_number),
             _display(device.ecid),
         ]
         for column, value in enumerate(values):
