@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from dotpart.core.models import DetectedDevice
+from dotpart.database import BoardRepository
 from dotpart.device.detection import DetectionResult, detect_all_devices
 from dotpart.device.presentation import format_reported_capacity
 
@@ -39,7 +41,9 @@ class _DetectionWorker(QThread):
 
 
 class DevicePanel(QWidget):
-    """Read-only hardware identification view for Normal, Recovery and DFU devices."""
+    """Read-only hardware identification view with explicit save-to-inventory action."""
+
+    board_saved = Signal(object)
 
     columns = (
         "حالت اتصال",
@@ -58,6 +62,8 @@ class DevicePanel(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._worker: _DetectionWorker | None = None
+        self._devices: list[DetectedDevice] = []
+        self._repository = BoardRepository()
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -99,6 +105,14 @@ class DevicePanel(QWidget):
         self.table.setMinimumHeight(190)
         self.table.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         group_layout.addWidget(self.table)
+
+        save_row = QHBoxLayout()
+        self.save_button = QPushButton("ثبت برد انتخاب‌شده در موجودی")
+        self.save_button.setEnabled(False)
+        self.save_button.clicked.connect(self.save_selected_device)
+        save_row.addWidget(self.save_button)
+        save_row.addStretch(1)
+        group_layout.addLayout(save_row)
         root.addWidget(group, 1)
 
         warning_title = QLabel("گزارش و محدودیت‌های دسترسی")
@@ -107,7 +121,9 @@ class DevicePanel(QWidget):
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.details.setMaximumHeight(120)
-        self.details.setPlaceholderText("هشدارهای ارتباط USB و فیلدهای غیرقابل‌دسترسی اینجا نمایش داده می‌شوند.")
+        self.details.setPlaceholderText(
+            "هشدارهای ارتباط USB و فیلدهای غیرقابل‌دسترسی اینجا نمایش داده می‌شوند."
+        )
         root.addWidget(self.details)
 
         self.setStyleSheet("""
@@ -126,6 +142,7 @@ class DevicePanel(QWidget):
         if self._worker is not None and self._worker.isRunning():
             return
         self.detect_button.setEnabled(False)
+        self.save_button.setEnabled(False)
         self.progress.show()
         self.status_label.setText("در حال بررسی سرویس اپل و اسکن رابط USB...")
         self.details.clear()
@@ -144,6 +161,7 @@ class DevicePanel(QWidget):
         self.progress.hide()
         self.detect_button.setEnabled(True)
         self.table.setRowCount(0)
+        self._devices = []
 
         if isinstance(result, Exception):
             self.status_label.setText("اسکن دستگاه کامل نشد.")
@@ -157,8 +175,10 @@ class DevicePanel(QWidget):
 
         self.status_label.setText(result.message)
         for device in result.devices:
+            self._devices.append(device)
             self._append_device(device)
 
+        self.save_button.setEnabled(bool(self._devices))
         warnings = list(result.warnings)
         for index, device in enumerate(result.devices, start=1):
             warnings.extend(f"دستگاه {index}: {item}" for item in device.warnings)
@@ -172,7 +192,7 @@ class DevicePanel(QWidget):
                 "اطلاعاتی که در دسترس نبودند حدس زده نشده‌اند. برای برد Activation Lock، "
                 "ممکن است Lockdown بدون Pairing برخی فیلدها را ارائه نکند."
             )
-        self.details.setPlainText("\n".join(warnings) if warnings else "هشداری گزارش نشد.")
+        self.details.setPlainText("\\n".join(warnings) if warnings else "هشداری گزارش نشد.")
 
     def _append_device(self, device: DetectedDevice) -> None:
         row = self.table.rowCount()
@@ -195,3 +215,39 @@ class DevicePanel(QWidget):
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.table.setItem(row, column, item)
         self.table.resizeColumnsToContents()
+
+    def save_selected_device(self) -> None:
+        row = self.table.currentRow()
+        if row < 0 or row >= len(self._devices):
+            QMessageBox.information(
+                self, "انتخاب برد", "ابتدا یک ردیف از فهرست دستگاه‌های شناسایی‌شده را انتخاب کنید."
+            )
+            return
+
+        device = self._devices[row]
+        description = device.device_name or device.product_type or "برد شناسایی‌شده"
+        answer = QMessageBox.question(
+            self,
+            "ثبت برد در موجودی",
+            f"اطلاعات قابل‌دسترسی «{description}» با شناسه داخلی جدید ثبت شود؟\n\n"
+            "فیلدهای ناموجود خالی می‌مانند و ظرفیت تجاری از مقدار خام دستگاه حدس زده نمی‌شود.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            record = self._repository.create_from_device(device)
+        except Exception as exc:  # noqa: BLE001 - report local database errors to the operator
+            QMessageBox.critical(
+                self, "ثبت انجام نشد", f"ذخیره اطلاعات در بانک محلی موفق نبود: {type(exc).__name__}: {exc}"
+            )
+            return
+
+        QMessageBox.information(
+            self,
+            "برد ثبت شد",
+            f"اطلاعات برد با شناسه {record.code} در موجودی محلی ثبت شد.",
+        )
+        self.board_saved.emit(record)
