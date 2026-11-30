@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from dotpart.database import BoardRepository
 from dotpart.printing import (
     SheetLayout,
+    configure_printer,
     export_calibration_pdf,
     export_sheet_pdf,
     print_sheet,
@@ -636,6 +637,13 @@ class LabelDesignerPanel(QWidget):
             )
             return
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        try:
+            configure_printer(printer, self.sheet_layout)
+        except Exception as exc:  # noqa: BLE001 - handle unsupported custom media before showing the dialog
+            QMessageBox.warning(
+                self, "تنظیم پرینتر", f"این پرینتر اندازه صفحه را نپذیرفت: {type(exc).__name__}: {exc}"
+            )
+            return
         dialog = QPrintDialog(printer, self)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
