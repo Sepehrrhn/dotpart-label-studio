@@ -6,18 +6,19 @@ import json
 import platform
 import sys
 
-from dotpart.device.detection import detect_normal_mode_devices
+from dotpart.device.detection import detect_all_devices
 from dotpart.setup.prerequisites import check_prerequisites
 
 
 async def _run(json_output: bool) -> int:
     checks = check_prerequisites()
-    result = await detect_normal_mode_devices()
+    result = await detect_all_devices()
     payload = {
         "platform": platform.platform(),
         "python": sys.version.split()[0],
         "checks": [check.to_dict() for check in checks],
         "transport_available": result.transport_available,
+        "recovery_backend_available": result.recovery_backend_available,
         "message": result.message,
         "warnings": result.warnings,
         "devices": [device.to_safe_dict() for device in result.devices],
