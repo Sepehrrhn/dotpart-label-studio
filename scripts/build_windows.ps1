@@ -12,9 +12,12 @@ if (-not (Test-Path ".build-venv")) {
 }
 $VenvPython = Join-Path $Root ".build-venv\Scripts\python.exe"
 & $VenvPython -m pip install --upgrade pip
-& $VenvPython -m pip install ".[dev]"
+# Only install runtime dependencies into the frozen application environment.
+# Test, lint, type-checking and documentation tools must not enter the bundle.
+& $VenvPython -m pip install .
+& $VenvPython -m pip install "pyinstaller>=6.11,<7"
 
-# Bundle the official Microsoft Visual C++ runtime bootstrapper for the Inno Setup package.
+# Bundle the official Microsoft Visual C++ runtime bootstrapper for Inno Setup.
 $PrereqDir = Join-Path $Root "installer\prereqs"
 New-Item -ItemType Directory -Force -Path $PrereqDir | Out-Null
 $VcRedist = Join-Path $PrereqDir "vc_redist.x64.exe"
@@ -24,20 +27,21 @@ if ($Signature.Status -ne "Valid" -or $Signature.SignerCertificate.Subject -notm
     Remove-Item $VcRedist -Force
     throw "Microsoft VC++ Redistributable signature validation failed."
 }
+
+# PyInstaller Qt hooks collect only runtime Qt modules/plugins actually imported.
+# Do not collect the complete PySide6 or pymobiledevice3 distributions.
 & $VenvPython -m PyInstaller `
     --noconfirm `
     --clean `
     --windowed `
     --name DotpartLabelStudio `
     --paths src `
-    --collect-all PySide6 `
-    --collect-all pymobiledevice3 `
+    --hidden-import pymobiledevice3.lockdown `
+    --hidden-import pymobiledevice3.usbmux `
+    --hidden-import pymobiledevice3.irecv_devices `
     --collect-all usb `
     --collect-all libusb_package `
-    --collect-all segno `
     --collect-all barcode `
-    --collect-all PIL `
-    --collect-all openpyxl `
     src\dotpart\app.py
 
 Write-Host "Build output: $Root\dist\DotpartLabelStudio"
