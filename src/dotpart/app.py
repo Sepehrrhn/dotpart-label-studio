@@ -12,6 +12,7 @@ from dotpart.setup.prerequisites import (
     check_prerequisites,
 )
 from dotpart.ui.device_panel import DevicePanel
+from dotpart.ui.designer_panel import LabelDesignerPanel
 from dotpart.ui.inventory_panel import InventoryPanel
 from dotpart.ui.setup_wizard import SetupWizard
 
@@ -37,9 +38,11 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.device_panel = DevicePanel()
         self.inventory_panel = InventoryPanel()
+        self.designer_panel = LabelDesignerPanel()
         self.device_panel.board_saved.connect(self._board_saved)
         self.tabs.addTab(self.device_panel, "شناسایی برد")
         self.tabs.addTab(self.inventory_panel, "موجودی بردها")
+        self.tabs.addTab(self.designer_panel, "طراحی لیبل")
 
         layout.addWidget(heading)
         layout.addWidget(subtitle)
