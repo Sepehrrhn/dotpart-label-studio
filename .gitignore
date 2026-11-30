@@ -1,0 +1,27 @@
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+build/
+dist/
+*.spec
+*.log
+.env
+.env.*
+!.env.example
+# Never commit operational records or device identifiers.
+data/
+backups/
+installer/prereqs/*.exe
+*.sqlite3
+*.db
+*.csv
+*.xlsx
+*.ipsw
+*.plist
+# Keep template examples only; exclude user-created templates.
+user_templates/
