@@ -3,9 +3,10 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
+from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPixmap, QTransform
 from PySide6.QtWidgets import (
     QGraphicsItem,
+    QGraphicsPixmapItem,
     QGraphicsRectItem,
     QGraphicsScene,
     QGraphicsTextItem,
@@ -83,6 +84,19 @@ class LabelCanvas(QGraphicsView):
         item.setPen(QPen(border, max(0.7, element.border_width_mm * self.SCALE)))
         self._scene.addItem(item)
         self._items[element.element_id] = item
+
+        if element.element_type == "image" and element.image_path:
+            pixmap = QPixmap(element.image_path)
+            if not pixmap.isNull():
+                child = QGraphicsPixmapItem(pixmap, item)
+                child.setTransformationMode(Qt.TransformationMode.SmoothTransformation)
+                child.setTransform(
+                    QTransform.fromScale(
+                        rect.width() / max(1, pixmap.width()),
+                        rect.height() / max(1, pixmap.height()),
+                    )
+                )
+                return
 
         if element.element_type == "text":
             text = (
