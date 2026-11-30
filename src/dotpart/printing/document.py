@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from dotpart.printing.profiles import PrinterCalibration
 from dotpart.printing.renderer import LabelRenderer
 from dotpart.printing.sheet import SheetLayout
 from dotpart.templates.models import LabelTemplate
@@ -67,6 +68,16 @@ def export_sheet_pdf(
         raise RuntimeError("Could not start the PDF painter.")
     try:
         page_rect = painter.viewport()
+        if calibration is not None:
+            calibration.validate()
+            if calibration.printer_name != printer.printerName().strip():
+                raise ValueError("Calibration profile belongs to a different printer.")
+            pixels_per_mm = printer.resolution() / 25.4
+            painter.translate(
+                calibration.offset_x_mm * pixels_per_mm,
+                calibration.offset_y_mm * pixels_per_mm,
+            )
+            painter.scale(calibration.scale_x, calibration.scale_y)
         renderer = LabelRenderer()
         capacity = _records_per_page(template, layout)
         total = 0
@@ -85,6 +96,7 @@ def print_sheet(
     template: LabelTemplate,
     records: list[dict[str, Any]],
     layout: SheetLayout,
+    calibration: PrinterCalibration | None = None,
 ) -> int:
     """Render all records to a full-page QPrinter, spanning as many pages as needed."""
     from PySide6.QtGui import QPainter
