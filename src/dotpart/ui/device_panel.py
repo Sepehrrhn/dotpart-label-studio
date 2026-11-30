@@ -26,20 +26,16 @@ from dotpart.device.detection import (
     probe_device_presence,
 )
 from dotpart.device.monitor import presence_delta
-from dotpart.device.presentation import format_reported_capacity
+from dotpart.device.presentation import (
+    card_columns_for_width,
+    format_reported_capacity,
+)
 
 
 def _display(value: str | int | None) -> str:
     if value is None or value == "":
         return "در دسترس نیست"
     return str(value)
-
-
-def _card_columns_for_width(width: int) -> int:
-    """Choose a field-card grid that avoids horizontal scrolling on normal windows."""
-    if width < 760:
-        return 1
-    return 2
 
 
 class _DetectionWorker(QThread):
@@ -276,7 +272,7 @@ class DevicePanel(QWidget):
         if self._empty_state_visible:
             self.cards_grid.addWidget(self.empty_state, 0, 0)
             return
-        columns = _card_columns_for_width(self.cards_scroll.viewport().width())
+        columns = card_columns_for_width(self.cards_scroll.viewport().width())
         for index, card in enumerate(self._cards):
             self.cards_grid.addWidget(card, index // columns, index % columns)
 
