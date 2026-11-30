@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import ClassVar
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
@@ -18,7 +20,7 @@ from dotpart.printing.sheet import SheetLayout
 class SheetSetupDialog(QDialog):
     """Edit a custom physical sheet, margins, gaps and optional grid overrides."""
 
-    PRESETS = {
+    PRESETS: ClassVar[dict[str, tuple[float, float] | None]] = {
         "A4 عمودی": (210.0, 297.0),
         "A4 افقی": (297.0, 210.0),
         "A5 عمودی": (148.0, 210.0),
