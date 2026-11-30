@@ -20,8 +20,8 @@ class LabelRenderer:
         target_rect: Any,
     ) -> None:
         """Draw one label into target_rect, preserving the template's aspect ratio."""
-        from PySide6.QtCore import QRectF, Qt
-        from PySide6.QtGui import QColor, QFont, QImage, QPen
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor, QPainter
 
         template.validate()
         painter.save()
@@ -30,7 +30,7 @@ class LabelRenderer:
             target_rect.width() / template.width_mm,
             target_rect.height() / template.height_mm,
         )
-        painter.setRenderHint(painter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         painter.fillRect(
             QRectF(0, 0, template.width_mm, template.height_mm),
             QColor(template.background),
@@ -44,8 +44,7 @@ class LabelRenderer:
         painter.restore()
 
     def _render_element(self, painter: Any, element: LabelElement, data: dict[str, Any], rect_type: Any) -> None:
-        from PySide6.QtCore import Qt
-        from PySide6.QtGui import QColor, QFont, QImage, QPen
+        from PySide6.QtGui import QColor, QImage, QPen
 
         rect = rect_type(
             element.x_mm, element.y_mm, element.width_mm, element.height_mm
@@ -97,8 +96,6 @@ class LabelRenderer:
         pen_type: Any,
         qt: Any,
     ) -> None:
-        from PySide6.QtCore import Qt
-
         value = resolve_template_text(element.text, data)
         if element.field:
             value = str(data.get(element.field, ""))
