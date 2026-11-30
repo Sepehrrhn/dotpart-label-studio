@@ -5,7 +5,11 @@ from dataclasses import dataclass
 
 from dotpart.core.models import DetectedDevice
 from dotpart.device.normalizer import normalize_lockdown_values
-from dotpart.device.recovery import detect_recovery_mode_devices
+from dotpart.device.recovery import (
+    APPLE_VENDOR_ID,
+    classify_apple_product_id,
+    detect_recovery_mode_devices,
+)
 
 
 @dataclass(slots=True)
@@ -145,6 +149,67 @@ async def detect_all_devices(timeout_seconds: float = 8.0) -> DetectionResult:
         warnings=warnings,
         recovery_backend_available=recovery.backend_available,
     )
+
+
+async def probe_device_presence(timeout_seconds: float = 4.0) -> tuple[tuple[str, ...], ...]:
+    """Return a lightweight Apple USB connection signature without reading Lockdown data."""
+    signature: set[tuple[str, ...]] = set()
+    try:
+        from pymobiledevice3.usbmux import list_devices
+
+        devices = await asyncio.wait_for(list_devices(), timeout=timeout_seconds)
+        for device in devices:
+            is_usb = bool(
+                getattr(
+                    device,
+                    "is_usb",
+                    getattr(device, "connection_type", "USB") == "USB",
+                )
+            )
+            serial = getattr(device, "serial", None)
+            if is_usb and serial:
+                signature.add(
+                    (
+                        "normal",
+                        str(getattr(device, "connection_type", "USB")),
+                        str(serial),
+                    )
+                )
+    except Exception:  # noqa: BLE001 - absence of usbmux must not disable DFU probing
+        pass
+
+    try:
+        import libusb_package
+        from usb.core import find
+
+        backend = libusb_package.get_libusb1_backend()
+        if backend is not None:
+            usb_devices = find(
+                find_all=True,
+                idVendor=APPLE_VENDOR_ID,
+                backend=backend,
+            ) or []
+            for device in usb_devices:
+                product_id = int(getattr(device, "idProduct", 0))
+                mode = classify_apple_product_id(product_id)
+                if mode is None:
+                    continue
+                try:
+                    serial_descriptor = getattr(device, "serial_number", None)
+                except Exception:  # noqa: BLE001 - descriptor may require a driver
+                    serial_descriptor = None
+                signature.add(
+                    (
+                        "recovery",
+                        mode,
+                        f"{product_id:04X}",
+                        str(serial_descriptor or ""),
+                    )
+                )
+    except Exception:  # noqa: BLE001 - optional libusb/driver availability
+        pass
+
+    return tuple(sorted(signature))
 
 
 def detect_normal_mode_devices_sync(timeout_seconds: float = 8.0) -> DetectionResult:
