@@ -8,6 +8,20 @@ from dotpart.core.models import DetectedDevice
 
 
 APPLE_VENDOR_ID = 0x05AC
+RECOVERY_PRODUCT_IDS = frozenset({0x1280, 0x1281, 0x1282, 0x1283})
+DFU_PRODUCT_ID = 0x1227
+WTF_PRODUCT_ID = 0x1222
+
+
+def classify_apple_product_id(product_id: int) -> str | None:
+    """Classify Apple's documented iBoot/DFU USB product IDs."""
+    if product_id in RECOVERY_PRODUCT_IDS:
+        return "Recovery"
+    if product_id == DFU_PRODUCT_ID:
+        return "DFU"
+    if product_id == WTF_PRODUCT_ID:
+        return "WTF"
+    return None
 
 
 @dataclass(slots=True)
@@ -100,7 +114,6 @@ def detect_recovery_mode_devices() -> RecoveryScanResult:
     """
     try:
         import libusb_package
-        from pymobiledevice3.irecv import Mode
         from pymobiledevice3.irecv_devices import IRECV_DEVICES
     except ImportError:
         return RecoveryScanResult(
@@ -122,7 +135,7 @@ def detect_recovery_mode_devices() -> RecoveryScanResult:
     try:
         from usb.core import find
 
-        usb_devices = find(find_all=True, idVendor=APPLE_VENDOR_ID, backend=backend) or []
+        usb_devices = list(find(find_all=True, idVendor=APPLE_VENDOR_ID, backend=backend) or [])
     except Exception as exc:  # noqa: BLE001 - isolate optional USB backend failures
         return RecoveryScanResult(
             [],
@@ -133,16 +146,10 @@ def detect_recovery_mode_devices() -> RecoveryScanResult:
     detected: list[DetectedDevice] = []
     warnings: list[str] = []
     for usb_device in usb_devices:
-        mode = Mode.get_mode_from_value(int(getattr(usb_device, "idProduct", 0)))
-        if mode is None:
+        product_id = int(getattr(usb_device, "idProduct", 0))
+        connection_mode = classify_apple_product_id(product_id)
+        if connection_mode is None:
             continue
-
-        if mode == Mode.DFU_MODE:
-            connection_mode = "DFU"
-        elif mode == Mode.WTF_MODE:
-            connection_mode = "WTF"
-        else:
-            connection_mode = "Recovery"
 
         try:
             descriptor = getattr(usb_device, "serial_number", None)
