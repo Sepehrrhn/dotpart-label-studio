@@ -6,7 +6,6 @@ from typing import Any
 
 from dotpart.core.models import DetectedDevice
 
-
 APPLE_VENDOR_ID = 0x05AC
 RECOVERY_PRODUCT_IDS = frozenset({0x1280, 0x1281, 0x1282, 0x1283})
 DFU_PRODUCT_ID = 0x1227
