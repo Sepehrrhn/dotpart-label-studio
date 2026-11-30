@@ -1,6 +1,10 @@
 from dataclasses import dataclass
 
-from dotpart.device.recovery import normalize_irecv_values, parse_irecv_serial_descriptor
+from dotpart.device.recovery import (
+    classify_apple_product_id,
+    normalize_irecv_values,
+    parse_irecv_serial_descriptor,
+)
 
 
 @dataclass
@@ -59,3 +63,11 @@ def test_unknown_recovery_hardware_keeps_raw_identifiers_without_guessing_model(
     assert result.hardware_model is None
     assert result.connection_mode == "DFU"
     assert result.ecid == "1"
+
+
+def test_apple_product_ids_are_classified_without_library_enum_internals() -> None:
+    assert classify_apple_product_id(0x1280) == "Recovery"
+    assert classify_apple_product_id(0x1283) == "Recovery"
+    assert classify_apple_product_id(0x1227) == "DFU"
+    assert classify_apple_product_id(0x1222) == "WTF"
+    assert classify_apple_product_id(0x9999) is None
