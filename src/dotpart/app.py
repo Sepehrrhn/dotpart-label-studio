@@ -7,11 +7,11 @@ from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QLabel,
+    QHBoxLayout,
     QMainWindow,
     QPushButton,
     QTabWidget,
     QVBoxLayout,
-    QHBoxLayout,
     QWidget,
 )
 
