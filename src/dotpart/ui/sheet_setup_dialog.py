@@ -10,8 +10,8 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
-    QVBoxLayout,
     QSpinBox,
+    QVBoxLayout,
 )
 
 from dotpart.printing.sheet import SheetLayout

@@ -33,7 +33,9 @@ src/dotpart/ui/designer_canvas.py
 src/dotpart/ui/designer_panel.py
 src/dotpart/ui/device_panel.py
 src/dotpart/ui/inventory_panel.py
+src/dotpart/ui/print_records_dialog.py
 src/dotpart/ui/setup_wizard.py
+src/dotpart/ui/sheet_setup_dialog.py
 src/dotpart_label_studio.egg-info/PKG-INFO
 src/dotpart_label_studio.egg-info/SOURCES.txt
 src/dotpart_label_studio.egg-info/dependency_links.txt
@@ -41,6 +43,7 @@ src/dotpart_label_studio.egg-info/entry_points.txt
 src/dotpart_label_studio.egg-info/requires.txt
 src/dotpart_label_studio.egg-info/top_level.txt
 tests/test_board_repository.py
+tests/test_board_template_data.py
 tests/test_default_label_preset.py
 tests/test_device_normalizer.py
 tests/test_device_panel.py
