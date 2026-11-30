@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from dotpart.device.recovery import parse_irecv_serial_descriptor, normalize_irecv_values
+from dotpart.device.recovery import normalize_irecv_values, parse_irecv_serial_descriptor
 
 
 @dataclass
