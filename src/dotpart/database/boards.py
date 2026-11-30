@@ -265,6 +265,35 @@ class BoardRepository:
             cursor = connection.execute("DELETE FROM boards WHERE id = ?", (board_id,))
             return cursor.rowcount > 0
 
+    def find_duplicate_by_identifiers(
+        self,
+        *,
+        imei1: str | None = None,
+        imei2: str | None = None,
+        serial_number: str | None = None,
+        ecid: str | None = None,
+    ) -> BoardRecord | None:
+        """Find an existing board matching any non-empty unique hardware identifier."""
+        conditions: list[str] = []
+        values: list[str] = []
+        for column, value in (
+            ("imei1", imei1),
+            ("imei2", imei2),
+            ("serial_number", serial_number),
+            ("ecid", ecid),
+        ):
+            normalized = value.strip() if value else ""
+            if normalized:
+                conditions.append(f"{column} = ?")
+                values.append(normalized)
+        if not conditions:
+            return None
+
+        query = "SELECT * FROM boards WHERE " + " OR ".join(conditions) + " ORDER BY id ASC LIMIT 1"
+        with self.database.connection() as connection:
+            row = connection.execute(query, values).fetchone()
+        return self._from_row(row)
+
     def count(self) -> int:
         with self.database.connection() as connection:
             row = connection.execute(
