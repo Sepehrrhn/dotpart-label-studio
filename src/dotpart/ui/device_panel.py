@@ -50,7 +50,7 @@ class _DetectionWorker(QThread):
 class DevicePanel(QWidget):
     """Read-only hardware identification view for Normal, Recovery and DFU devices."""
 
-    columns = [
+    columns = (
         "حالت اتصال",
         "نام دستگاه",
         "ProductType",
@@ -59,7 +59,7 @@ class DevicePanel(QWidget):
         "ظرفیت گزارش‌شده",
         "IMEI",
         "ECID",
-    ]
+    )
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
