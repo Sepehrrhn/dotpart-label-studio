@@ -6,8 +6,11 @@ import subprocess
 import tempfile
 import urllib.error
 import urllib.request
+import zipfile
 from ctypes import wintypes
 from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlparse
 
 from dotpart.setup.prerequisites import (
     apple_mobile_device_service_state,
@@ -104,16 +107,23 @@ def _run_elevated(
 class PrerequisiteInstaller:
     """Installs host prerequisites without asking the user to run shell commands.
 
-    The main application and Python dependencies are bundled with the app. The
-    only host-level dependency installed by this bootstrapper in v0.1 is Apple's
-    usbmux service. Recovery/DFU kernel-driver binding is intentionally not
-    mutated until the correct Apple device interface can be tested and a safe
-    rollback path is implemented. Windows displays its standard UAC consent
-    dialog only when an administrator-level action is required.
+    Python and application dependencies are bundled with the program. If WinGet
+    is missing, the official Microsoft App Installer MSIXBundle is bootstrapped
+    from aka.ms/getwinget and registered for the current Windows user. Windows
+    validates the signed MSIX package during Add-AppxPackage. The Apple package
+    is then installed from the WinGet community source after confirming that its
+    listed publisher is Apple Inc. Recovery/DFU kernel drivers are never replaced
+    automatically in this version.
     """
 
     APPLE_WINGET_ID = "Apple.AppleMobileDeviceSupport"
-    APPLE_CLASSIC_ITUNES_URL = "https://www.apple.com/itunes/download/win64"
+    WINGET_BOOTSTRAP_URL = "https://aka.ms/getwinget"
+    TRUSTED_WINGET_BOOTSTRAP_HOSTS = frozenset({
+        "aka.ms",
+        "download.microsoft.com",
+        "github.com",
+        "release-assets.githubusercontent.com",
+    })
 
     def install_apple_mobile_device_support(self) -> InstallOutcome:
         if not is_windows():
@@ -127,31 +137,125 @@ class PrerequisiteInstaller:
                 ["sc.exe", "start", "Apple Mobile Device Service"],
                 timeout_seconds=30,
             )
-            if started and exit_code in (0, 1056) and apple_mobile_device_service_state() == "running":
+            if (
+                started
+                and exit_code in (0, 1056)
+                and apple_mobile_device_service_state() == "running"
+            ):
                 return InstallOutcome(True, "سرویس Apple Mobile Device فعال شد.")
             if error and "لغو شد" in error:
                 return InstallOutcome(False, error)
 
-        if winget_available():
-            verified, verify_message = self._verify_winget_package_publisher()
-            if verified:
-                outcome = self._install_with_winget()
-                if outcome.success:
-                    return outcome
-                winget_error = outcome.message
-            else:
-                winget_error = verify_message
-        else:
-            winget_error = "winget روی این ویندوز در دسترس نیست."
+        if not winget_available():
+            bootstrap = self._bootstrap_winget()
+            if not bootstrap.success:
+                return bootstrap
 
-        fallback = self._install_from_apple_classic_installer()
-        if fallback.success:
-            return fallback
+        verified, verify_message = self._verify_winget_package_publisher()
+        if not verified:
+            return InstallOutcome(
+                False,
+                f"منبع بسته Apple قابل تأیید نیست؛ نصب متوقف شد. {verify_message}",
+            )
+
+        outcome = self._install_with_winget()
+        if outcome.success:
+            return outcome
         return InstallOutcome(
             False,
-            f"نصب خودکار سرویس اپل موفق نشد.\nمسیر winget: {winget_error}\nمسیر رسمی Apple: {fallback.message}",
-            fallback.reboot_required,
+            f"نصب Apple Mobile Device Support موفق نشد: {outcome.message}",
+            outcome.reboot_required,
         )
+
+    @classmethod
+    def _trusted_bootstrap_host(cls, url: str) -> bool:
+        parsed = urlparse(url)
+        return parsed.scheme == "https" and (parsed.hostname or "").lower() in cls.TRUSTED_WINGET_BOOTSTRAP_HOSTS
+
+    def _bootstrap_winget(self) -> InstallOutcome:
+        """Install the official signed Microsoft App Installer package per-user."""
+        if not is_windows():
+            return InstallOutcome(False, "راه‌اندازی WinGet فقط در ویندوز پشتیبانی می‌شود.")
+
+        destination_dir = Path(tempfile.gettempdir()) / "DotpartSetup"
+        destination_dir.mkdir(parents=True, exist_ok=True)
+        package_path = destination_dir / "Microsoft.DesktopAppInstaller.msixbundle"
+        request = urllib.request.Request(
+            self.WINGET_BOOTSTRAP_URL,
+            headers={"User-Agent": "DotpartLabelStudioSetup/0.1"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=90) as response:
+                final_url = response.geturl()
+                if not self._trusted_bootstrap_host(final_url):
+                    return InstallOutcome(
+                        False,
+                        "نشانی نهایی دریافت App Installer متعلق به منبع مورد تأیید مایکروسافت نیست؛ دانلود متوقف شد.",
+                    )
+                content_type = response.headers.get("Content-Type", "").lower()
+                with package_path.open("wb") as target:
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        target.write(chunk)
+                if "text/html" in content_type or package_path.stat().st_size < 500_000:
+                    package_path.unlink(missing_ok=True)
+                    return InstallOutcome(False, "پاسخ دریافت‌شده یک MSIXBundle معتبر به نظر نمی‌رسد.")
+        except (OSError, TimeoutError, urllib.error.URLError, ValueError) as exc:
+            return InstallOutcome(
+                False, f"دریافت App Installer رسمی مایکروسافت ناموفق بود: {type(exc).__name__}."
+            )
+
+        try:
+            with zipfile.ZipFile(package_path) as archive:
+                names = set(archive.namelist())
+                if not any(name.lower().endswith("appxbundlemanifest.xml") for name in names):
+                    package_path.unlink(missing_ok=True)
+                    return InstallOutcome(False, "ساختار MSIXBundle دریافت‌شده معتبر نیست.")
+                if archive.testzip() is not None:
+                    package_path.unlink(missing_ok=True)
+                    return InstallOutcome(False, "اعتبارسنجی ساختار آرشیو App Installer ناموفق بود.")
+        except (OSError, zipfile.BadZipFile):
+            package_path.unlink(missing_ok=True)
+            return InstallOutcome(False, "فایل App Installer دانلودشده خراب یا ناقص است.")
+
+        escaped_path = str(package_path).replace("'", "''")
+        command = (
+            "$ErrorActionPreference='Stop'; "
+            f"Add-AppxPackage -Path '{escaped_path}'; "
+            "exit 0"
+        )
+        try:
+            result = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", command],
+                capture_output=True,
+                text=True,
+                timeout=600,
+                check=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            return InstallOutcome(False, f"ثبت App Installer در ویندوز ناموفق بود: {type(exc).__name__}.")
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout).strip()
+            return InstallOutcome(
+                False,
+                "ویندوز نتوانست App Installer را ثبت کند؛ ممکن است پیش‌نیازهای MSIX در این ویندوز موجود نباشند. "
+                + detail[-900:],
+            )
+
+        local_windows_apps = Path(os.environ.get("LOCALAPPDATA", "")) / "Microsoft" / "WindowsApps"
+        if local_windows_apps.is_dir():
+            os.environ["PATH"] = str(local_windows_apps) + os.pathsep + os.environ.get("PATH", "")
+
+        if not winget_available():
+            return InstallOutcome(
+                False,
+                "App Installer نصب شد، اما فرمان WinGet هنوز در این نشست ویندوز در دسترس نیست؛ "
+                "یک بار برنامه را ببندید و دوباره اجرا کنید.",
+            )
+        return InstallOutcome(True, "App Installer رسمی مایکروسافت نصب و WinGet آماده شد.")
 
     def _verify_winget_package_publisher(self) -> tuple[bool, str]:
         command = [
@@ -180,7 +284,7 @@ class PrerequisiteInstaller:
         if result.returncode != 0:
             return False, "بسته Apple Mobile Device Support در منبع winget قابل بررسی نبود."
         if "publisher:appleinc." not in normalized and "publisher:appleinc" not in normalized:
-            return False, "ناشر بسته winget به‌صورت Apple Inc. تأیید نشد؛ نصب متوقف شد."
+            return False, "ناشر بسته winget به‌صورت Apple Inc. تأیید نشد."
         return True, "ناشر بسته Apple Inc. تأیید شد."
 
     def _install_with_winget(self) -> InstallOutcome:
@@ -207,80 +311,6 @@ class PrerequisiteInstaller:
             )
         return self._verify_and_start_service(returncode in (3010, 1641))
 
-    def _install_from_apple_classic_installer(self) -> InstallOutcome:
-        if not is_windows():
-            return InstallOutcome(False, "این مسیر فقط در ویندوز قابل اجراست.")
-
-        destination_dir = os.path.join(tempfile.gettempdir(), "DotpartSetup")
-        os.makedirs(destination_dir, exist_ok=True)
-        installer_path = os.path.join(destination_dir, "iTunes64Setup.exe")
-        request = urllib.request.Request(
-            self.APPLE_CLASSIC_ITUNES_URL,
-            headers={"User-Agent": "DotpartLabelStudioSetup/0.1"},
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=45) as response, open(
-                installer_path, "wb"
-            ) as target:
-                final_url = response.geturl().lower()
-                content_type = response.headers.get("Content-Type", "").lower()
-                if "apple.com" not in final_url or "text/html" in content_type:
-                    return InstallOutcome(
-                        False,
-                        "Apple صفحه دانلود را به فایل نصب مستقیم تبدیل نکرد؛ فایل اجرا نشد.",
-                    )
-                while True:
-                    chunk = response.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    target.write(chunk)
-        except (OSError, TimeoutError, urllib.error.URLError, ValueError) as exc:
-            return InstallOutcome(
-                False, f"دریافت نصب‌کننده کلاسیک از Apple ناموفق بود: {exc}"
-            )
-
-        if not self._has_valid_apple_signature(installer_path):
-            try:
-                os.remove(installer_path)
-            except OSError:
-                pass
-            return InstallOutcome(
-                False,
-                "امضای دیجیتال فایل دانلودشده به Apple Inc. تعلق ندارد یا معتبر نیست؛ فایل اجرا نشد.",
-            )
-
-        started, returncode, error = _run_elevated(
-            [installer_path, "/quiet", "/norestart"], timeout_seconds=1200
-        )
-        if not started or returncode is None:
-            return InstallOutcome(False, error)
-        if returncode not in (0, 3010, 1641):
-            return InstallOutcome(
-                False, f"نصب‌کننده Apple خطا داد (کد خروج {returncode})."
-            )
-        return self._verify_and_start_service(returncode in (3010, 1641))
-
-    @staticmethod
-    def _has_valid_apple_signature(path: str) -> bool:
-        escaped = path.replace("'", "''")
-        script = (
-            f"$s=Get-AuthenticodeSignature -LiteralPath '{escaped}'; "
-            "if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match 'Apple Inc') "
-            "{ exit 0 } else { exit 1 }"
-        )
-        try:
-            result = subprocess.run(
-                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-                capture_output=True,
-                text=True,
-                timeout=30,
-                check=False,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-            )
-            return result.returncode == 0
-        except (OSError, subprocess.TimeoutExpired):
-            return False
-
     @staticmethod
     def _verify_and_start_service(reboot_required: bool) -> InstallOutcome:
         state = apple_mobile_device_service_state()
@@ -293,7 +323,11 @@ class PrerequisiteInstaller:
                 ["sc.exe", "start", "Apple Mobile Device Service"],
                 timeout_seconds=30,
             )
-            if started and exit_code in (0, 1056) and apple_mobile_device_service_state() == "running":
+            if (
+                started
+                and exit_code in (0, 1056)
+                and apple_mobile_device_service_state() == "running"
+            ):
                 return InstallOutcome(
                     True, "Apple Mobile Device Service با موفقیت فعال شد.", reboot_required
                 )
