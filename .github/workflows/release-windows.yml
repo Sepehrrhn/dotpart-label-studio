@@ -25,16 +25,20 @@ jobs:
           $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $Iscc)) { throw "Inno Setup compiler not found." }
           & $Iscc installer\DotpartLabelStudio.iss
-          New-Item -ItemType Directory -Force -Path release | Out-Null
-          Compress-Archive -Path "dist\DotpartLabelStudio\*" -DestinationPath "release\DotpartLabelStudio-Portable-x64.zip" -Force
-      - name: Upload installer and portable artifacts
+          $Setup = Get-Item "release\DotpartLabelStudio-Setup-0.1.0-x64.exe"
+          $SizeMB = [math]::Round($Setup.Length / 1MB, 2)
+          Write-Host "Installer size: $SizeMB MB"
+          if ($Setup.Length -ge 100MB) {
+            throw "Installer must be smaller than 100 MB. Actual size: $SizeMB MB"
+          }
+      - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: DotpartLabelStudio-Windows-x64
-          path: release/*
+          path: release/DotpartLabelStudio-Setup-0.1.0-x64.exe
           if-no-files-found: error
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: release/*
+          files: release/DotpartLabelStudio-Setup-0.1.0-x64.exe
           generate_release_notes: true
