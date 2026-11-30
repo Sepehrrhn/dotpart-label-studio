@@ -38,9 +38,20 @@ def _display(value: str | int | None) -> str:
 class _DetectionWorker(QThread):
     completed = Signal(object)
 
+    def __init__(self, parent: QWidget | None = None, *, request_pairing: bool = False) -> None:
+        super().__init__(parent)
+        self.request_pairing = request_pairing
+
     def run(self) -> None:
         try:
-            self.completed.emit(asyncio.run(detect_all_devices(timeout_seconds=12.0)))
+            self.completed.emit(
+                asyncio.run(
+                    detect_all_devices(
+                        timeout_seconds=12.0,
+                        request_pairing=self.request_pairing,
+                    )
+                )
+            )
         except Exception as exc:  # noqa: BLE001 - prevent third-party USB errors from crashing the GUI
             self.completed.emit(exc)
 
@@ -107,6 +118,11 @@ class DevicePanel(QWidget):
         self.detect_button.setMinimumHeight(38)
         self.detect_button.clicked.connect(self.detect_devices)
         header.addWidget(self.detect_button)
+
+        self.request_pair_button = QPushButton("درخواست Trust برای اطلاعات کامل")
+        self.request_pair_button.setMinimumHeight(38)
+        self.request_pair_button.clicked.connect(self.request_pairing)
+        header.addWidget(self.request_pair_button)
         root.addLayout(header)
 
         self.status_label = QLabel(
@@ -202,20 +218,42 @@ class DevicePanel(QWidget):
     def detect_devices(self) -> None:
         self._start_detection(automatic=False)
 
-    def _start_detection(self, *, automatic: bool) -> None:
+    def request_pairing(self) -> None:
+        answer = QMessageBox.question(
+            self,
+            "درخواست اعتماد آیفون",
+            "برای خواندن اطلاعات کامل، برنامه باید از آیفون درخواست Trust کند.\n\n"
+            "در صورت تأیید روی خود آیفون، یک Pair Record برای همین حساب ویندوز ذخیره می‌شود "
+            "و اسکن اطلاعات دوباره انجام خواهد شد.\n\n"
+            "این کار فقط مجوز ارتباط این رایانه با گوشی را ثبت می‌کند؛ برنامه فرمانی برای "
+            "تغییر اطلاعات یا تنظیمات دستگاه اجرا نمی‌کند. ادامه می‌دهید؟",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self._start_detection(automatic=False, request_pairing=True)
+
+    def _start_detection(self, *, automatic: bool, request_pairing: bool = False) -> None:
         if self._worker is not None and self._worker.isRunning():
             return
         self._pending_auto_scan = False
         self.detect_button.setEnabled(False)
+        self.request_pair_button.setEnabled(False)
         self.save_button.setEnabled(False)
         self.progress.show()
-        self.status_label.setText(
-            "تغییر وضعیت USB شناسایی شد؛ در حال خواندن اطلاعات قابل‌دسترسی..."
-            if automatic
-            else "در حال بررسی سرویس اپل و اسکن رابط USB..."
-        )
+        if request_pairing:
+            self.status_label.setText(
+                "درخواست Trust ارسال می‌شود؛ قفل آیفون را باز نگه دارید و روی گوشی پیام اعتماد را تأیید کنید..."
+            )
+        elif automatic:
+            self.status_label.setText(
+                "تغییر وضعیت USB شناسایی شد؛ در حال خواندن اطلاعات قابل‌دسترسی..."
+            )
+        else:
+            self.status_label.setText("در حال بررسی سرویس اپل و اسکن رابط USB...")
         self.details.clear()
-        worker = _DetectionWorker(self)
+        worker = _DetectionWorker(self, request_pairing=request_pairing)
         self._worker = worker
         worker.completed.connect(self._show_result)
         worker.finished.connect(lambda current=worker: self._worker_finished(current))
@@ -231,6 +269,7 @@ class DevicePanel(QWidget):
     def _show_result(self, result: object) -> None:
         self.progress.hide()
         self.detect_button.setEnabled(True)
+        self.request_pair_button.setEnabled(True)
         self.table.setRowCount(0)
         self._devices = []
 
@@ -260,8 +299,8 @@ class DevicePanel(QWidget):
             )
         if result.devices:
             warnings.append(
-                "اطلاعاتی که در دسترس نبودند حدس زده نشده‌اند. برای برد Activation Lock، "
-                "ممکن است Lockdown بدون Pairing برخی فیلدها را ارائه نکند."
+                "اطلاعاتی که در دسترس نبودند حدس زده نشده‌اند. بدون Trust/Pairing فقط بخشی از اطلاعات Lockdown ارائه می‌شود؛ "
+                "برای برد Activation Lock یا Setup Assistant ممکن است حتی درخواست Trust نیز قابل تأیید نباشد."
             )
         self.details.setPlainText("\n".join(warnings) if warnings else "هشداری گزارش نشد.")
 
