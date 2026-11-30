@@ -1,4 +1,4 @@
-from dotpart.ui.device_panel import format_reported_capacity
+from dotpart.device.presentation import format_reported_capacity
 
 
 def test_capacity_is_explicitly_reported_in_gib() -> None:
