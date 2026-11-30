@@ -28,7 +28,6 @@ from dotpart.templates import LabelElement, LabelTemplate, TemplateRepository
 from dotpart.templates.presets import create_default_board_template
 from dotpart.ui.designer_canvas import LabelCanvas
 
-
 _SAMPLE_DATA: dict[str, Any] = {
     "device_name": "iPhone 14 Pro",
     "model_number": "A2890",

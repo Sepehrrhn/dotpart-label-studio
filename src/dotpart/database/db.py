@@ -8,7 +8,6 @@ from pathlib import Path
 from dotpart.core.models import utc_now_iso
 from dotpart.core.paths import database_path
 
-
 SCHEMA_VERSION = 1
 
 _SCHEMA_V1 = (

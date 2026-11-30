@@ -1,0 +1,4 @@
+[console_scripts]
+dotpart-device-doctor = dotpart.device.doctor:main
+dotpart-label-studio = dotpart.app:main
+dotpart-setup = dotpart.setup.launcher:main

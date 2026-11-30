@@ -6,7 +6,6 @@ import uuid
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-
 ELEMENT_TYPES = frozenset({"text", "rect", "line", "image", "qrcode", "barcode"})
 _ALIGNMENTS = frozenset({"left", "center", "right"})
 

@@ -166,7 +166,7 @@ class LabelCanvas(QGraphicsView):
             rect.height() / self.SCALE,
         )
 
-    def resizeEvent(self, event) -> None:  # noqa: N802 - Qt API signature
+    def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         if not self._scene.sceneRect().isEmpty():
             self.fitInView(self._scene.sceneRect(), Qt.AspectRatioMode.KeepAspectRatio)
