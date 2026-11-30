@@ -16,7 +16,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
       - name: Build app and installer
@@ -26,14 +25,16 @@ jobs:
           $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $Iscc)) { throw "Inno Setup compiler not found." }
           & $Iscc installer\DotpartLabelStudio.iss
-      - name: Upload installer artifact
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Compress-Archive -Path "dist\DotpartLabelStudio\*" -DestinationPath "release\DotpartLabelStudio-Portable-x64.zip" -Force
+      - name: Upload installer and portable artifacts
         uses: actions/upload-artifact@v4
         with:
           name: DotpartLabelStudio-Windows-x64
-          path: release/*.exe
+          path: release/*
           if-no-files-found: error
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: release/*.exe
+          files: release/*
           generate_release_notes: true
