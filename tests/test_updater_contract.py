@@ -1,6 +1,5 @@
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 UPDATER = (ROOT / "scripts" / "Apply-DotpartUpdate.ps1").read_text(encoding="utf-8")
 PACKAGE_BUILDER = (ROOT / "scripts" / "create_update_package.ps1").read_text(encoding="utf-8")
