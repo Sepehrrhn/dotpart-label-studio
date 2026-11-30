@@ -6,8 +6,12 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QPushButton, QVBoxLayout, QWidget
 
 from dotpart import __version__
+from dotpart.setup.prerequisites import (
+    CheckStatus,
+    apple_mobile_device_service_state,
+    check_prerequisites,
+)
 from dotpart.ui.setup_wizard import SetupWizard
-from dotpart.setup.prerequisites import CheckStatus, apple_mobile_device_service_state, check_prerequisites
 
 
 class MainWindow(QMainWindow):
