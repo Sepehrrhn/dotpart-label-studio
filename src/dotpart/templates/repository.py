@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -12,6 +13,8 @@ from dotpart.templates.models import LabelTemplate
 
 class TemplateRepository:
     """Versioned JSON templates with self-contained image assets per template."""
+
+    _IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif"}
 
     def __init__(self, root: str | Path | None = None) -> None:
         self.root = Path(root) if root is not None else templates_dir()
@@ -31,25 +34,27 @@ class TemplateRepository:
     def _asset_dir(self, template_id: str) -> Path:
         return self.root / "assets" / self._validate_id(template_id)
 
-    def import_image(self, template_id: str, source_path: str | Path) -> str:
-        """Copy an image into the template's managed asset folder and return its absolute path."""
+    def _copy_asset(self, template_id: str, source_path: str | Path) -> Path:
         self._validate_id(template_id)
         source = Path(source_path).expanduser().resolve()
         if not source.is_file():
             raise FileNotFoundError(f"Image file does not exist: {source}")
-        allowed_extensions = {".png", ".jpg", ".jpeg", ".bmp", ".webp", ".gif"}
-        if source.suffix.lower() not in allowed_extensions:
-            raise ValueError("Supported image formats are PNG, JPG, JPEG, BMP, WEBP and GIF.")
+        if source.suffix.lower() not in self._IMAGE_EXTENSIONS:
+            raise ValueError(
+                "Supported image formats are PNG, JPG, JPEG, BMP, WEBP and GIF."
+            )
 
+        digest = hashlib.sha256(source.read_bytes()).hexdigest()[:12]
         destination_dir = self._asset_dir(template_id)
         destination_dir.mkdir(parents=True, exist_ok=True)
-        destination = destination_dir / source.name
-        if source != destination.resolve():
-            if destination.exists() and destination.stat().st_size != source.stat().st_size:
-                destination = destination_dir / f"{source.stem}_{source.stat().st_size}{source.suffix}"
-            if source != destination.resolve():
-                shutil.copy2(source, destination)
-        return str(destination.resolve())
+        destination = destination_dir / f"{source.stem}-{digest}{source.suffix.lower()}"
+        if source != destination.resolve() and not destination.exists():
+            shutil.copy2(source, destination)
+        return destination.resolve()
+
+    def import_image(self, template_id: str, source_path: str | Path) -> str:
+        """Copy an image into the template's managed asset folder."""
+        return str(self._copy_asset(template_id, source_path))
 
     def _portable_payload(self, template: LabelTemplate) -> dict:
         payload = template.to_dict()
@@ -59,20 +64,9 @@ class TemplateRepository:
                 continue
             source = Path(source_value).expanduser()
             if not source.is_absolute():
-                source = (self.root / source).resolve()
-            if not source.is_file():
-                raise FileNotFoundError(f"Image asset is missing: {source}")
-
-            destination_dir = self._asset_dir(template.template_id)
-            destination_dir.mkdir(parents=True, exist_ok=True)
-            destination = destination_dir / source.name
-            if source.resolve() != destination.resolve():
-                if destination.exists() and destination.stat().st_size != source.stat().st_size:
-                    destination = destination_dir / f"{source.stem}_{source.stat().st_size}{source.suffix}"
-                if source.resolve() != destination.resolve():
-                    shutil.copy2(source, destination)
-            relative = destination.relative_to(self.root)
-            element["image_path"] = relative.as_posix()
+                source = self.root / source
+            destination = self._copy_asset(template.template_id, source)
+            element["image_path"] = destination.relative_to(self.root).as_posix()
         return payload
 
     def save(self, template: LabelTemplate) -> Path:
