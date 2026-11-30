@@ -237,6 +237,21 @@ class DevicePanel(QWidget):
         if answer != QMessageBox.StandardButton.Yes:
             return
 
+        duplicate = self._repository.find_duplicate_by_identifiers(
+            imei1=device.imei,
+            imei2=device.imei2,
+            serial_number=device.serial_number,
+            ecid=device.ecid,
+        )
+        if duplicate is not None:
+            QMessageBox.information(
+                self,
+                "برد قبلاً ثبت شده است",
+                f"این برد با شناسه {duplicate.code} در موجودی وجود دارد. "
+                "برای اصلاح مشخصات، به تب موجودی بردها بروید.",
+            )
+            return
+
         try:
             record = self._repository.create_from_device(device)
         except Exception as exc:  # noqa: BLE001 - report local database errors to the operator
