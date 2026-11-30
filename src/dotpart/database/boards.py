@@ -42,6 +42,43 @@ class BoardRecord:
     def code(self) -> str | None:
         return f"DP-{self.id:06d}" if self.id is not None else None
 
+    def to_template_data(self) -> dict[str, str]:
+        """Return safe, explicit template bindings for a label.
+
+        Commercial capacity comes only from the manually confirmed field.
+        Raw device bytes are exposed under a separate binding and never converted
+        into a marketed GB value.
+        """
+        capacity = (
+            f"{self.marketed_capacity_gb}GB"
+            if self.marketed_capacity_gb is not None
+            else ""
+        )
+        return {
+            "board_code": self.code or "",
+            "category": self.category,
+            "status": self.status,
+            "device_name": self.device_name or "",
+            "product_type": self.product_type or "",
+            "product_version": self.product_version or "",
+            "model_number": self.model_number or "",
+            "part_number": self.part_number or "",
+            "region_code": self.region_code or "",
+            "capacity_gb": capacity,
+            "reported_capacity_bytes": (
+                str(self.reported_capacity_bytes)
+                if self.reported_capacity_bytes is not None
+                else ""
+            ),
+            "imei": self.imei1 or "",
+            "imei2": self.imei2 or "",
+            "serial_number": self.serial_number or "",
+            "ecid": self.ecid or "",
+            "activation_state": self.activation_state or "",
+            "transport": self.transport or "",
+            "notes": self.notes,
+        }
+
 
 class BoardRepository:
     """CRUD operations for locally stored iPhone board records."""
