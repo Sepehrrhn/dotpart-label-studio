@@ -5,6 +5,7 @@
 ### تشخیص سخت‌افزار
 - Normal Mode از طریق pymobiledevice3/usbmux/Lockdown.
 - Pairing خودکار خاموش؛ هیچ تلاش برای Trust یا ایجاد Pair Record انجام نمی‌شود.
+- پایش اتصال و جداسازی USB؛ با اتصال برد جدید، اسکن به‌صورت خودکار آغاز می‌شود.
 - اسکن خواندنی Recovery/DFU با PyUSB/libusb-package و طبقه‌بندی Product IDهای اپل.
 - استخراج ECID، CPID، BDID و تطبیق با جدول IRECV_DEVICES.
 - نرمال‌سازی اطلاعات Lockdown و ماسک شناسه‌ها در گزارش تشخیصی.
