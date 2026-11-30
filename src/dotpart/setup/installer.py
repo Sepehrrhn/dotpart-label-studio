@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import subprocess
 import tempfile
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
@@ -128,7 +129,7 @@ class PrerequisiteInstaller:
                     if not chunk:
                         break
                     target.write(chunk)
-        except Exception as exc:
+        except (OSError, TimeoutError, urllib.error.URLError, ValueError) as exc:
             return InstallOutcome(False, f"دریافت نصب‌کننده کلاسیک از Apple ناموفق بود: {exc}")
 
         if not self._has_valid_apple_signature(installer_path):
