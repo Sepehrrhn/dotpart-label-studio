@@ -5,6 +5,7 @@ from typing import Any
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
+    QGraphicsItem,
     QGraphicsRectItem,
     QGraphicsScene,
     QGraphicsTextItem,
@@ -48,7 +49,7 @@ class LabelCanvas(QGraphicsView):
             QPen(QColor("#8290a3"), 1.0),
             QBrush(QColor(template.background)),
         )
-        background.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsSelectable, False)
+        background.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
         background.setZValue(-100)
 
         for element in template.elements:
@@ -68,9 +69,9 @@ class LabelCanvas(QGraphicsView):
         item.setPos(element.x_mm * self.SCALE, element.y_mm * self.SCALE)
         item.setRotation(element.rotation_deg)
         item.setData(0, element.element_id)
-        item.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable, True)
-        item.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemIsSelectable, True)
-        item.setFlag(QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
+        item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, True)
+        item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+        item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
 
         fill = QColor(element.fill_color)
         if element.element_type == "line" or element.fill_color.lower() == "transparent":
@@ -98,6 +99,7 @@ class LabelCanvas(QGraphicsView):
             text = element.element_type.upper()
 
         child = QGraphicsTextItem(text, item)
+        child.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
         font = QFont(element.font_family)
         font.setPointSizeF(max(4.0, element.font_size_pt * 0.75))
         font.setBold(element.bold)
@@ -139,10 +141,19 @@ class LabelCanvas(QGraphicsView):
         if item is None:
             return
         rect = item.rect()
+        if self._template is not None:
+            max_x = max(0.0, self._template.width_mm - rect.width() / self.SCALE)
+            max_y = max(0.0, self._template.height_mm - rect.height() / self.SCALE)
+            x_mm = min(max(0.0, item.pos().x() / self.SCALE), max_x)
+            y_mm = min(max(0.0, item.pos().y() / self.SCALE), max_y)
+            item.setPos(x_mm * self.SCALE, y_mm * self.SCALE)
+        else:
+            x_mm = item.pos().x() / self.SCALE
+            y_mm = item.pos().y() / self.SCALE
         self.geometry_changed.emit(
             element_id,
-            item.pos().x() / self.SCALE,
-            item.pos().y() / self.SCALE,
+            x_mm,
+            y_mm,
             rect.width() / self.SCALE,
             rect.height() / self.SCALE,
         )
