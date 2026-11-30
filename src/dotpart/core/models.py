@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
 def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @dataclass(slots=True)
@@ -28,20 +28,22 @@ class DetectedDevice:
     ecid: str | None = None
     device_class: str | None = None
     activation_state: str | None = None
+    connection_mode: str | None = None
+    hardware_model: str | None = None
+    board_id: str | None = None
+    chip_id: str | None = None
     raw_keys_available: list[str] = field(default_factory=list)
     detected_at: str = field(default_factory=utc_now_iso)
     warnings: list[str] = field(default_factory=list)
 
     def to_safe_dict(self) -> dict[str, Any]:
-        """Return diagnostic fields with identifiers redacted."""
-        data = self.__dict__.copy() if hasattr(self, "__dict__") else {
-            name: getattr(self, name) for name in self.__dataclass_fields__
+        """Return diagnostic fields with unique hardware identifiers redacted."""
+        data = {
+            name: getattr(self, name)
+            for name in self.__dataclass_fields__
         }
-        data["imei"] = _redact_identifier(self.imei)
-        data["imei2"] = _redact_identifier(self.imei2)
-        data["serial_number"] = _redact_identifier(self.serial_number)
-        data["udid"] = _redact_identifier(self.udid)
-        data["ecid"] = _redact_identifier(self.ecid)
+        for key in ("imei", "imei2", "serial_number", "udid", "ecid"):
+            data[key] = _redact_identifier(getattr(self, key))
         return data
 
 
