@@ -83,10 +83,10 @@ def create_default_board_template() -> LabelTemplate:
             LabelElement(
                 element_id="imei-qr",
                 element_type="qrcode",
-                x_mm=23.0,
+                x_mm=22.0,
                 y_mm=9.0,
-                width_mm=6.0,
-                height_mm=6.0,
+                width_mm=7.0,
+                height_mm=7.0,
                 field="imei",
                 text_color="#111111",
                 fill_color="#ffffff",
