@@ -60,6 +60,7 @@ def _run_elevated(
     info.lpParameters = subprocess.list2cmdline(arguments[1:])
     info.nShow = 0  # SW_HIDE
 
+    kernel32 = None
     try:
         shell32 = ctypes.WinDLL("shell32", use_last_error=True)
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -96,7 +97,7 @@ def _run_elevated(
     except (AttributeError, OSError) as exc:
         return False, None, f"اجرای عملیات UAC ناموفق بود: {type(exc).__name__}."
     finally:
-        if info.hProcess:
+        if info.hProcess and kernel32 is not None:
             kernel32.CloseHandle(info.hProcess)
 
 
