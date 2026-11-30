@@ -29,6 +29,7 @@ class LabelCanvas(QGraphicsView):
         self.setScene(self._scene)
         self._items: dict[str, QGraphicsRectItem] = {}
         self._template: LabelTemplate | None = None
+        self._suppress_selection_signal = False
         self.setBackgroundBrush(QBrush(QColor("#eef1f5")))
         self.setRenderHints(
             QPainter.RenderHint.Antialiasing | QPainter.RenderHint.TextAntialiasing
@@ -109,12 +110,17 @@ class LabelCanvas(QGraphicsView):
         child.setPos(1.5, 1.0)
 
     def update_element(self, element: LabelElement, sample_data: dict[str, Any]) -> None:
-        old_item = self._items.get(element.element_id)
-        if old_item is not None:
-            self._scene.removeItem(old_item)
-            del self._items[element.element_id]
-        self._add_element(element, sample_data)
-        self._items[element.element_id].setSelected(True)
+        self._suppress_selection_signal = True
+        try:
+            old_item = self._items.get(element.element_id)
+            was_selected = old_item is not None and old_item.isSelected()
+            if old_item is not None:
+                self._scene.removeItem(old_item)
+                del self._items[element.element_id]
+            self._add_element(element, sample_data)
+            self._items[element.element_id].setSelected(was_selected)
+        finally:
+            self._suppress_selection_signal = False
 
     def select_element(self, element_id: str) -> None:
         for item in self._items.values():
@@ -128,6 +134,8 @@ class LabelCanvas(QGraphicsView):
         return None
 
     def _on_selection_changed(self) -> None:
+        if self._suppress_selection_signal:
+            return
         selected = self.selected_element_id()
         if selected:
             self.selection_changed.emit(selected)
