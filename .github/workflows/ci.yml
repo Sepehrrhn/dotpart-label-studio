@@ -28,7 +28,8 @@ jobs:
         run: python -m compileall -q src
       - name: Test
         run: pytest -q
-      - name: Lint and apply safe import/style fixes
+      - name: Lint and commit safe fixes on the triggering branch
+        if: github.event_name == 'push'
         run: |
           ruff check --fix src tests
           ruff check src tests
@@ -37,10 +38,14 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add src tests
             git commit -m "Apply Ruff import and style fixes"
-            git push origin HEAD:main
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
+      - name: Lint pull request
+        if: github.event_name == 'pull_request'
+        run: ruff check src tests
 
   windows-package:
+    if: github.event_name == 'push'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
