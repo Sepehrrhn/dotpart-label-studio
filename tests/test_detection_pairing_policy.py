@@ -3,14 +3,15 @@ from __future__ import annotations
 import asyncio
 
 from types import SimpleNamespace
+from typing import ClassVar, Self
 
 from dotpart.device.detection import detect_normal_mode_devices
 
 
 class FakeLockdown:
-    all_values = {"ProductType": "iPhone14,2"}
+    all_values: ClassVar[dict[str, str]] = {"ProductType": "iPhone14,2"}
 
-    async def __aenter__(self) -> "FakeLockdown":
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(self, *_args: object) -> None:
