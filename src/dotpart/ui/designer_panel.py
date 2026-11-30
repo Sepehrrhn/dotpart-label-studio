@@ -134,6 +134,9 @@ class LabelDesignerPanel(QWidget):
                 lambda _checked=False, kind=element_type: self.add_element(kind)
             )
             tools.addWidget(button)
+        image_button = QPushButton("افزودن تصویر / لوگو")
+        image_button.clicked.connect(self.add_image)
+        tools.addWidget(image_button)
         tools.addSpacing(14)
         self.delete_element_button = QPushButton("حذف عنصر انتخاب‌شده")
         self.delete_element_button.clicked.connect(self.delete_selected_element)
@@ -335,6 +338,49 @@ class LabelDesignerPanel(QWidget):
         self.canvas.set_template(self.template, _SAMPLE_DATA)
         self.canvas.select_element(element.element_id)
         self._selection_changed(element.element_id)
+
+    def add_image(self) -> None:
+        if self.template is None:
+            return
+        source_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "انتخاب تصویر یا لوگو",
+            "",
+            "Image files (*.png *.jpg *.jpeg *.bmp *.webp *.gif)",
+        )
+        if not source_path:
+            return
+        try:
+            stored_path = self.repository.import_image(
+                self.template.template_id, source_path
+            )
+        except Exception as exc:  # noqa: BLE001 - display asset import failures
+            QMessageBox.warning(
+                self, "افزودن تصویر", f"تصویر وارد نشد: {type(exc).__name__}: {exc}"
+            )
+            return
+
+        width = min(9.0, self.template.width_mm - 2.0)
+        height = min(7.0, self.template.height_mm - 2.0)
+        element = LabelElement(
+            element_type="image",
+            x_mm=max(1.0, self.template.width_mm - width - 1.0),
+            y_mm=1.0,
+            width_mm=width,
+            height_mm=height,
+            image_path=stored_path,
+            fill_color="transparent",
+        )
+        try:
+            element.validate(self.template.width_mm, self.template.height_mm)
+        except ValueError as exc:
+            QMessageBox.information(self, "افزودن تصویر", str(exc))
+            return
+        self.template.elements.append(element)
+        self.canvas.set_template(self.template, _SAMPLE_DATA)
+        self.canvas.select_element(element.element_id)
+        self._selection_changed(element.element_id)
+        self.status.setText("تصویر به دارایی‌های قالب کپی شد؛ برای ثبت نهایی قالب را ذخیره کنید.")
 
     def delete_selected_element(self) -> None:
         if self.template is None:
