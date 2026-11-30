@@ -140,7 +140,7 @@ class LabelCanvas(QGraphicsView):
         if selected:
             self.selection_changed.emit(selected)
 
-    def mouseReleaseEvent(self, event) -> None:  # noqa: N802 - Qt API signature
+    def mouseReleaseEvent(self, event) -> None:
         super().mouseReleaseEvent(event)
         element_id = self.selected_element_id()
         if not element_id:
