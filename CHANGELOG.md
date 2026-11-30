@@ -1,8 +1,15 @@
 # Changelog
 
 ## 0.1.0-dev
-- Initial modular project scaffold.
-- Added first-run prerequisite wizard.
-- Added Apple usbmux/Lockdown device discovery prototype.
-- Added safe diagnostic serialization for device identifiers.
-- Added initial Windows service prerequisite checks.
+- Initial modular Windows project scaffold.
+- Added first-run prerequisite wizard and Apple Mobile Device Service checks.
+- Added official Microsoft App Installer / WinGet bootstrap flow and Apple publisher verification.
+- Added read-only Normal Mode device discovery with automatic pairing disabled.
+- Added read-only Recovery/DFU USB descriptor scanner and hardware profile matching.
+- Added local SQLite board inventory with DP identifiers and safe capacity separation.
+- Added versioned label templates, dynamic field bindings and portable image assets.
+- Added visual label designer with editable text, shapes, images, QR and barcode elements.
+- Added millimetre-based renderer shared by PDF and direct printer output.
+- Added A4/A5/Letter/Legal/custom sheet layout and multi-page batch printing.
+- Added printer calibration PDF and per-printer scale/offset profiles.
+- Added GitHub Actions CI and Windows packaging workflows for Setup and Portable ZIP.
