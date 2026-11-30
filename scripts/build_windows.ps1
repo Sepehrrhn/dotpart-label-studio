@@ -32,6 +32,7 @@ if ($Signature.Status -ne "Valid" -or $Signature.SignerCertificate.Subject -notm
     --paths src `
     --collect-all PySide6 `
     --collect-all pymobiledevice3 `
+    --collect-all usb `
     --collect-all libusb_package `
     --collect-all segno `
     --collect-all openpyxl `
