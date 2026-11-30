@@ -53,7 +53,7 @@
 ## فناوری‌ها
 
 - Python 3.11+
-- PySide6 / Qt PrintSupport
+- PySide6-Essentials / Qt PrintSupport
 - pymobiledevice3
 - PyUSB و libusb-package
 - SQLite (کتابخانه استاندارد)
@@ -98,9 +98,10 @@ dotpart-device-doctor --json
 1. اجرای scripts/build_windows.ps1
 2. کامپایل installer/DotpartLabelStudio.iss با Inno Setup 6
 
-GitHub Actions در Push و در Tagهای نسخه، Build را انجام می‌دهد. خروجی‌های مورد انتظار:
+GitHub Actions در Push و Pull Request و Tagهای نسخه، نصب‌کننده Windows را می‌سازد. حجم نصب‌کننده در CI کنترل می‌شود و ساخت در صورت رسیدن حجم فایل به ۱۰۰ مگابایت یا بیشتر ناموفق خواهد شد:
 - DotpartLabelStudio-Setup-0.1.0-x64.exe
-- DotpartLabelStudio-Portable-x64.zip
+
+برای کاهش حجم، فقط PySide6-Essentials و وابستگی‌های موردنیاز مسیرهای اجرایی برنامه بسته‌بندی می‌شوند؛ ماژول‌های اضافی Qt، ابزارهای توسعه و قابلیت‌های بلااستفاده pymobiledevice3 وارد فایل نهایی نمی‌شوند.
 
 نسخه Portable به نصب برنامه نیاز ندارد؛ پیش‌نیاز USB اپل همچنان به سرویس رسمی Apple Mobile Device وابسته است. Setup Wizard می‌تواند آن را آماده کند.
 
