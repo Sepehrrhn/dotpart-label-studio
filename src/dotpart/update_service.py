@@ -10,20 +10,31 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
-from urllib.request import Request, urlopen
+from urllib.parse import unquote, urljoin, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from dotpart import __version__
 
 APP_ID = "{B1E4A5CD-7D9D-4DF1-83FD-3C2E8B4F779A}"
 APP_NAME = "Dotpart Label Studio"
-UPDATE_MANIFEST_URL = "https://dotpart.ir/wp-content/uploads/dotpart-label-studio/stable.json"
+UPDATE_MANIFEST_URL = (
+    "https://github.com/Sepehrrhn/dotpart-label-studio/"
+    "releases/latest/download/stable.json"
+)
 MAX_MANIFEST_BYTES = 512 * 1024
 MAX_INSTALLER_BYTES = 250 * 1024 * 1024
-_URL_HOST = "dotpart.ir"
+_REPOSITORY_PATH = "Sepehrrhn/dotpart-label-studio"
+_RELEASE_ASSET_HOSTS = frozenset(
+    {"release-assets.githubusercontent.com", "objects.githubusercontent.com"}
+)
 _VERSION_PATTERN = re.compile(r"^\d+(?:\.\d+){1,3}$")
 _SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
 _INSTALLER_PATTERN = re.compile(r"^DotpartLabelStudio-Setup-[0-9.]+-x64\.exe$")
+_RELEASE_VERSION_PATTERN = r"\d+(?:\.\d+){1,3}"
+_RELEASE_INSTALLER_PATTERN = r"DotpartLabelStudio-Setup-[0-9.]+-x64\.exe"
+_LATEST_MANIFEST_PATH = (
+    f"/{_REPOSITORY_PATH}/releases/latest/download/stable.json"
+)
 
 
 class UpdateError(RuntimeError):
@@ -53,7 +64,7 @@ def _version_key(value: str) -> tuple[int, int, int, int]:
     return padded[0], padded[1], padded[2], padded[3]
 
 
-def _validate_update_url(url: str) -> None:
+def _validate_update_url(url: str, *, allow_release_asset_hosts: bool = False) -> None:
     try:
         parts = urlsplit(url)
         hostname = (parts.hostname or "").lower()
@@ -63,12 +74,54 @@ def _validate_update_url(url: str) -> None:
 
     if (
         parts.scheme != "https"
-        or hostname != _URL_HOST
         or port not in (None, 443)
         or parts.username is not None
         or parts.password is not None
     ):
-        raise UpdateError("منبع به‌روزرسانی باید HTTPS و روی دامنه dotpart.ir باشد.")
+        raise UpdateError("منبع به‌روزرسانی باید HTTPS و بدون اطلاعات ورود باشد.")
+
+    if hostname in _RELEASE_ASSET_HOSTS:
+        if allow_release_asset_hosts:
+            return
+        raise UpdateError("میزبان فایل فقط پس از تغییرمسیر معتبر GitHub قابل‌قبول است.")
+
+    if hostname != "github.com":
+        raise UpdateError("منبع به‌روزرسانی باید GitHub Releases باشد.")
+
+    path = unquote(parts.path)
+    allowed_path = path == _LATEST_MANIFEST_PATH
+    allowed_path = allowed_path or bool(
+        re.fullmatch(
+            rf"/{re.escape(_REPOSITORY_PATH)}/releases/download/"
+            rf"v{_RELEASE_VERSION_PATTERN}/stable\.json",
+            path,
+        )
+    )
+    allowed_path = allowed_path or bool(
+        re.fullmatch(
+            rf"/{re.escape(_REPOSITORY_PATH)}/releases/download/"
+            rf"v{_RELEASE_VERSION_PATTERN}/{_RELEASE_INSTALLER_PATTERN}",
+            path,
+        )
+    )
+    if not allowed_path or parts.query or parts.fragment:
+        raise UpdateError("مسیر URL خارج از فایل‌های مجاز GitHub Releases است.")
+
+
+class _SafeRedirectHandler(HTTPRedirectHandler):
+    """Validate every redirect target before urllib follows it."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirect_url = urljoin(req.full_url, newurl)
+        _validate_update_url(redirect_url, allow_release_asset_hosts=True)
+        return super().redirect_request(
+            req, fp, code, msg, headers, redirect_url
+        )
+
+
+def _open_response(request: Request, *, timeout: int):
+    opener = build_opener(_SafeRedirectHandler())
+    return opener.open(request, timeout=timeout)
 
 
 def _open_https(url: str, *, timeout: int):
@@ -80,9 +133,11 @@ def _open_https(url: str, *, timeout: int):
             "Accept": "application/json, application/octet-stream, */*",
         },
     )
-    response = urlopen(request, timeout=timeout)
+    response = _open_response(request, timeout=timeout)
     try:
-        _validate_update_url(response.geturl())
+        _validate_update_url(
+            response.geturl(), allow_release_asset_hosts=True
+        )
     except Exception:
         response.close()
         raise
@@ -93,9 +148,13 @@ def check_for_update(
     current_version: str | None = None,
     manifest_url: str = UPDATE_MANIFEST_URL,
 ) -> UpdateInfo | None:
-    """Fetch and validate the public stable feed; return only a newer compatible release."""
+    """Fetch and validate the public stable GitHub Release feed."""
     installed_version = current_version or __version__
     installed_key = _version_key(installed_version)
+
+    _validate_update_url(manifest_url)
+    if manifest_url != UPDATE_MANIFEST_URL:
+        raise UpdateError("نشانی فید باید دقیقاً از مسیر پایدار GitHub Releases باشد.")
 
     with _open_https(manifest_url, timeout=12) as response:
         payload = response.read(MAX_MANIFEST_BYTES + 1)
@@ -149,11 +208,12 @@ def check_for_update(
         raise UpdateError("نام فایل نصب‌کننده معتبر نیست.")
     if not filename.endswith(f"-{latest}-x64.exe"):
         raise UpdateError("نسخه نام فایل نصب‌کننده با نسخه اعلام‌شده یکسان نیست.")
+
     expected_path = (
-        f"/wp-content/uploads/dotpart-label-studio/{latest}/{filename}"
+        f"/{_REPOSITORY_PATH}/releases/download/v{latest}/{filename}"
     )
-    if unquote(urlsplit(installer_url).path) != expected_path:
-        raise UpdateError("مسیر نصب‌کننده با مسیر استاندارد انتشار دات‌پارت مطابقت ندارد.")
+    if urlsplit(installer_url).path != expected_path:
+        raise UpdateError("مسیر نصب‌کننده با Release نسخه اعلام‌شده مطابقت ندارد.")
 
     notes = manifest.get("release_notes", "")
     published = manifest.get("published_at", "")

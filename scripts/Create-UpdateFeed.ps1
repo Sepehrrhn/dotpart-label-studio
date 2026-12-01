@@ -2,7 +2,6 @@ param(
     [Parameter(Mandatory = $true)][string]$Version,
     [Parameter(Mandatory = $true)][string]$InstallerPath,
     [string]$OutputRoot = "release\DotpartLabelStudio-UpdateFeed",
-    [string]$BaseUrl = "https://dotpart.ir/wp-content/uploads/dotpart-label-studio",
     [string]$ReleaseNotes = "بهبودهای شناسایی دستگاه، پایداری برنامه و رفع اشکالات."
 )
 
@@ -10,10 +9,13 @@ $ErrorActionPreference = "Stop"
 if ($Version -notmatch '^\d+(\.\d+){1,3}$') {
     throw "Invalid release version: $Version"
 }
-if ($BaseUrl -notmatch '^https://dotpart\.ir(/|$)') {
-    throw "The update feed must be hosted on the official HTTPS dotpart.ir domain."
-}
+
+$Repository = "Sepehrrhn/dotpart-label-studio"
 $InstallerPath = (Resolve-Path -LiteralPath $InstallerPath).Path
+if (-not (Test-Path -LiteralPath $InstallerPath -PathType Leaf)) {
+    throw "Installer file does not exist: $InstallerPath"
+}
+
 $OutputRoot = [IO.Path]::GetFullPath((Join-Path (Get-Location).Path $OutputRoot))
 $VersionDir = Join-Path $OutputRoot $Version
 New-Item -ItemType Directory -Force -Path $VersionDir | Out-Null
@@ -24,8 +26,7 @@ Copy-Item -LiteralPath $InstallerPath -Destination $installerCopy -Force
 
 $hash = (Get-FileHash -LiteralPath $installerCopy -Algorithm SHA256).Hash.ToLowerInvariant()
 $size = (Get-Item -LiteralPath $installerCopy).Length
-$base = $BaseUrl.TrimEnd('/')
-$url = "$base/$Version/$filename"
+$releaseUrl = "https://github.com/$Repository/releases/download/v$Version/$filename"
 
 $manifest = [ordered]@{
     schema_version = 1
@@ -37,7 +38,7 @@ $manifest = [ordered]@{
     release_notes = $ReleaseNotes
     installer = [ordered]@{
         filename = $filename
-        url = $url
+        url = $releaseUrl
         sha256 = $hash
         size_bytes = $size
     }
@@ -51,7 +52,7 @@ $utf8 = New-Object System.Text.UTF8Encoding($false)
 )
 
 Write-Host "In-app update feed created: $manifestPath"
-Write-Host "Installer copied to: $installerCopy"
-Write-Host "Manifest URL: $base/stable.json"
+Write-Host "Installer copy for CI bundle: $installerCopy"
+Write-Host "GitHub Release installer URL: $releaseUrl"
 Write-Host "Installer SHA-256: $hash"
-Write-Host "Publish the contents of '$OutputRoot' to the matching dotpart.ir uploads directory."
+Write-Host "Attach stable.json and $filename to the public v$Version GitHub Release."
