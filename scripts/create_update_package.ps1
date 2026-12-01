@@ -108,6 +108,30 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Apply-DotpartUpdate.ps1") -Destination (Join-Path $PackageDir "Apply-DotpartUpdate.ps1")
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Apply-DotpartUpdate.cmd") -Destination (Join-Path $PackageDir "Apply-DotpartUpdate.cmd")
 
+    # Exercise the actual update against the clean 0.1.0 installation created above.
+    # This validates the real Inno Setup registry values, path discovery, file hashes and replacement flow.
+    $updater = Join-Path $PackageDir "Apply-DotpartUpdate.ps1"
+    & $updater -InstallDir $BaselineInstallDir
+
+    $updatedExecutableHash = (
+        Get-FileHash -LiteralPath (Join-Path $BaselineInstallDir "DotpartLabelStudio.exe") -Algorithm SHA256
+    ).Hash.ToLowerInvariant()
+    if ($updatedExecutableHash -ne $targetExecutableHash) {
+        throw "The differential updater failed its end-to-end executable hash validation."
+    }
+    Write-Host "End-to-end differential update validation passed."
+
+    $uninstaller = Get-ChildItem -LiteralPath $BaselineInstallDir -Filter "unins*.exe" -File |
+        Select-Object -First 1
+    if ($null -ne $uninstaller) {
+        $uninstallProcess = Start-Process -FilePath $uninstaller.FullName -ArgumentList @(
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+        ) -Wait -PassThru
+        if ($uninstallProcess.ExitCode -ne 0) {
+            throw "The temporary baseline installation could not be cleanly uninstalled."
+        }
+    }
+
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $OutputZip) | Out-Null
     if (Test-Path -LiteralPath $OutputZip) {
         Remove-Item -LiteralPath $OutputZip -Force
