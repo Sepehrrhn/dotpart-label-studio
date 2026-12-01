@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.3
+- Read iBoot's Recovery/DFU serial descriptor through a raw USB GET_DESCRIPTOR request with LANGID zero, avoiding PyUSB's failing LANGID enumeration path on affected Windows devices.
+- Retry transient USB descriptor reads, validate the returned string descriptor, and keep Recovery/DFU mode detection successful even when the descriptor remains unavailable.
+- Use USB bus/address plus product ID for lightweight Recovery presence polling instead of querying serial strings every 2.5 seconds.
+- Report Lockdown MCProtectedError as an MDM policy restriction without incorrectly diagnosing Activation Lock.
+- Remove generic Activation Lock/Setup Assistant warnings when the device state has not established either condition.
+- Add unit coverage for raw descriptor reads, retry and malformed responses, and MDM-specific Lockdown errors.
+- Build differential updates from both 0.1.0 and 0.2.2 to 0.2.3.
+
 ## 0.2.2
 - Fix differential updates for existing 0.1.0 installations whose Inno Setup Apps & Features display name includes the version suffix.
 - Accept only the known Dotpart display-name variants while continuing to require the exact installed DisplayVersion and AppId.
