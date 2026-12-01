@@ -238,6 +238,4 @@ def detect_recovery_mode_devices() -> RecoveryScanResult:
             )
         )
 
-    if usb_devices and not detected:
-        warnings.append("دستگاه USB اپل دیده شد، اما شناسه Recovery/DFU قابل تشخیص نبود.")
     return RecoveryScanResult(detected, True, warnings)
