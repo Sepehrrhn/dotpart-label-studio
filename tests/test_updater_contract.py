@@ -35,7 +35,7 @@ def test_update_package_uses_versioned_manifest_and_inno_app_id() -> None:
     assert 'appId = "{B1E4A5CD-7D9D-4DF1-83FD-3C2E8B4F779A}"' in PACKAGE_BUILDER
     assert "targetExecutableSha256" in PACKAGE_BUILDER
 
- 
+
 def test_windows_package_build_executes_the_delta_against_the_baseline() -> None:
     assert "& $updater -InstallDir $BaselineInstallDir" in PACKAGE_BUILDER
     assert "$updatedExecutableHash -ne $targetExecutableHash" in PACKAGE_BUILDER
