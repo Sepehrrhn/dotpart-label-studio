@@ -67,6 +67,7 @@ jobs:
           path: |
             release/DotpartLabelStudio-Setup-0.2.3-x64.exe
             release/DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip
+            release/DotpartLabelStudio-Update-0.2.2-to-0.2.3-x64.zip
           if-no-files-found: error
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
@@ -74,4 +75,5 @@ jobs:
           files: |
             release/DotpartLabelStudio-Setup-0.2.3-x64.exe
             release/DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip
+            release/DotpartLabelStudio-Update-0.2.2-to-0.2.3-x64.zip
           generate_release_notes: true
