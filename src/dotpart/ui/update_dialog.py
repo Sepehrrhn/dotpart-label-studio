@@ -1,8 +1,7 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from http.client import HTTPException
+from pathlib import Path
 
 from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
