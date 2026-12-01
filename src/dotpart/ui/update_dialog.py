@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
-    QMessageBox,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
@@ -123,9 +122,9 @@ class UpdateDialog(QDialog):
         self.install_button.clicked.connect(self.install_update)
         buttons.addWidget(self.install_button)
 
-        close_button = QPushButton("بستن")
-        close_button.clicked.connect(self.reject)
-        buttons.addWidget(close_button)
+        self.close_button = QPushButton("بستن")
+        self.close_button.clicked.connect(self.reject)
+        buttons.addWidget(self.close_button)
         root.addLayout(buttons)
 
         self.setStyleSheet("""
@@ -150,6 +149,7 @@ class UpdateDialog(QDialog):
         self.details.hide()
         self.install_button.setEnabled(False)
         self.check_button.setEnabled(False)
+        self.close_button.setEnabled(False)
         self.progress.hide()
         self.status.setText("در حال اتصال امن به سرور به‌روزرسانی...")
         worker = UpdateCheckWorker(self)
@@ -193,6 +193,7 @@ class UpdateDialog(QDialog):
         update = self._update
         self.check_button.setEnabled(False)
         self.install_button.setEnabled(False)
+        self.close_button.setEnabled(False)
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.progress.show()
@@ -202,6 +203,7 @@ class UpdateDialog(QDialog):
         worker.completed.connect(self._download_completed)
         worker.failed.connect(self._operation_failed)
         worker.finished.connect(self._worker_finished)
+        worker.finished.connect(worker.deleteLater)
         self._worker = worker
         worker.start()
 
@@ -242,6 +244,7 @@ class UpdateDialog(QDialog):
 
     def _worker_finished(self) -> None:
         self.check_button.setEnabled(True)
+        self.close_button.setEnabled(True)
         self._worker = None
 
     def closeEvent(self, event) -> None:
