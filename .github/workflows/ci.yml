@@ -63,7 +63,7 @@ jobs:
         shell: pwsh
         run: |
           .\scripts\build_windows.ps1
-          $Iscc = "\${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $Iscc)) { throw "Inno Setup compiler not found." }
           & $Iscc installer\DotpartLabelStudio.iss
           $SetupPath = "release\DotpartLabelStudio-Setup-$env:APP_VERSION-x64.exe"
