@@ -112,7 +112,7 @@ async def detect_normal_mode_devices(
             if request_pairing and error_type == "MCProtectedError":
                 failure_message = (
                     "سیاست پیکربندی مدیریت‌شده (MDM) درخواست Pairing این رایانه را مسدود کرد؛ "
-                    "این خطا به‌تنهایی وضعیت Activation Lock را مشخص نمی‌کند."
+                    "از این خطا به‌تنهایی نمی‌توان وضعیت قفل فعال‌سازی دستگاه را تعیین کرد."
                 )
             elif request_pairing:
                 failure_message = (
