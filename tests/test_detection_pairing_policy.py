@@ -84,6 +84,6 @@ def test_mdm_protected_pairing_error_is_reported_without_claiming_activation_loc
 
     warning_text = " ".join(result.warnings + result.devices[0].warnings)
     assert "MDM" in warning_text
-    assert "قفل فعال‌سازی دستگاه را تعیین کرد" not in warning_text
+    assert "قفل فعال‌سازی دستگاه تأیید شد" not in warning_text
     assert "نمی‌توان وضعیت قفل فعال‌سازی دستگاه را تعیین کرد" in warning_text
     assert "MCProtectedError" in warning_text
