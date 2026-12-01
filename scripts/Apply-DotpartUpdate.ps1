@@ -28,20 +28,25 @@ $registryPaths = @(
     "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName"
 )
 
+$validDisplayNames = @(
+    [string]$manifest.appName,
+    "$($manifest.appName) $($manifest.fromVersion)",
+    "$($manifest.appName) version $($manifest.fromVersion)"
+)
+
 $registration = $null
-$matchedRegistryPath = $null
 foreach ($registryPath in $registryPaths) {
     if (-not (Test-Path -LiteralPath $registryPath)) {
         continue
     }
 
     $candidate = Get-ItemProperty -LiteralPath $registryPath -ErrorAction SilentlyContinue
+    $candidateDisplayName = ([string]$candidate.DisplayName).Trim()
     if (
-        $candidate.DisplayName -eq $manifest.appName -and
+        $validDisplayNames -contains $candidateDisplayName -and
         [string]$candidate.DisplayVersion -eq [string]$manifest.fromVersion
     ) {
         $registration = $candidate
-        $matchedRegistryPath = $registryPath
         break
     }
 }
@@ -51,6 +56,9 @@ if ($null -eq $registration) {
 }
 
 $registeredInstallDir = [string]$registration.InstallLocation
+if ([string]::IsNullOrWhiteSpace($registeredInstallDir)) {
+    $registeredInstallDir = [string]$registration.'Inno Setup: App Path'
+}
 if ([string]::IsNullOrWhiteSpace($registeredInstallDir)) {
     throw "Windows confirms the app version, but its registered installation path is missing. No files were changed."
 }
@@ -98,7 +106,7 @@ $actualBaseHash = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash
 if ($actualBaseHash -ne [string]$manifest.baseExecutableSha256) {
     Write-Warning (
         "The installed 0.1.0 executable is from a different build than the updater's reference build. " +
-        "The exact Dotpart AppId, Windows DisplayVersion and registered install directory were verified. " +
+        "The Dotpart AppId, Windows DisplayVersion and registered install directory were verified. " +
         "The update will continue after verifying every packaged file and the final executable."
     )
 } else {
