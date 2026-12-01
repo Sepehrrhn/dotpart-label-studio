@@ -104,6 +104,78 @@ def normalize_irecv_values(
     )
 
 
+def read_irecv_serial_descriptor(
+    usb_device: Any,
+    *,
+    attempts: int = 2,
+    timeout_ms: int = 1000,
+) -> tuple[str | None, str | None]:
+    """Read iBoot's serial string without requiring USB LANGID enumeration.
+
+    PyUSB's serial_number property first queries string descriptor zero for a
+    LANGID. Some Apple Recovery/DFU devices do not expose that descriptor in a
+    way PyUSB can enumerate, producing ValueError before the actual iBoot
+    string is requested. libirecovery uses a raw GET_DESCRIPTOR request with
+    wIndex=0 on Windows; use the same read-only request here.
+
+    Returns (decoded_string, None) on success or (None, error_type) when the
+    descriptor cannot be read. No USB interface is claimed and no iBoot
+    command or firmware operation is sent.
+    """
+    try:
+        descriptor_index = int(getattr(usb_device, "iSerialNumber", 0) or 0)
+    except (TypeError, ValueError):
+        return None, "InvalidSerialDescriptorIndex"
+
+    if descriptor_index <= 0:
+        return None, "NoSerialDescriptor"
+
+    control_transfer = getattr(usb_device, "ctrl_transfer", None)
+    if not callable(control_transfer):
+        return None, "ControlTransferUnavailable"
+
+    last_error = "DescriptorUnavailable"
+    for _attempt in range(max(1, attempts)):
+        try:
+            response = bytes(
+                control_transfer(
+                    0x80,
+                    0x06,
+                    (0x03 << 8) | descriptor_index,
+                    0,
+                    255,
+                    timeout=timeout_ms,
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 - individual USB descriptor may be unavailable
+            last_error = type(exc).__name__
+            continue
+
+        if len(response) < 2:
+            last_error = "ShortDescriptor"
+            continue
+
+        descriptor_length = response[0]
+        if (
+            response[1] != 0x03
+            or descriptor_length < 2
+            or descriptor_length > len(response)
+            or descriptor_length % 2 != 0
+        ):
+            last_error = "InvalidStringDescriptor"
+            continue
+
+        decoded = "".join(
+            chr(response[offset]) if response[offset + 1] == 0 else "?"
+            for offset in range(2, descriptor_length, 2)
+        ).rstrip("\\x00")
+        if decoded:
+            return decoded, None
+        return None, "EmptySerialDescriptor"
+
+    return None, last_error
+
+
 def detect_recovery_mode_devices() -> RecoveryScanResult:
     """Enumerate Apple Recovery/DFU USB descriptors without issuing device commands.
 
@@ -150,11 +222,12 @@ def detect_recovery_mode_devices() -> RecoveryScanResult:
         if connection_mode is None:
             continue
 
-        try:
-            descriptor = getattr(usb_device, "serial_number", None)
-        except Exception as exc:  # noqa: BLE001 - descriptor reads can fail per-device
-            descriptor = None
-            warnings.append(f"دستگاه {connection_mode} دیده شد اما Serial Descriptor خوانده نشد ({type(exc).__name__}).")
+        descriptor, descriptor_error = read_irecv_serial_descriptor(usb_device)
+        if descriptor_error:
+            warnings.append(
+                f"دستگاه {connection_mode} شناسایی شد، اما Serial Descriptor خوانده نشد "
+                f"({descriptor_error}). تشخیص حالت اتصال همچنان معتبر است."
+            )
 
         values = parse_irecv_serial_descriptor(descriptor)
         detected.append(
