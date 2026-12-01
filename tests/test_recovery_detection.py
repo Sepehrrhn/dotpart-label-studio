@@ -71,3 +71,86 @@ def test_apple_product_ids_are_classified_without_library_enum_internals() -> No
     assert classify_apple_product_id(0x1227) == "DFU"
     assert classify_apple_product_id(0x1222) == "WTF"
     assert classify_apple_product_id(0x9999) is None
+
+def _usb_string_descriptor(value: str) -> bytes:
+    encoded = value.encode("utf-16-le")
+    return bytes((len(encoded) + 2, 0x03)) + encoded
+
+
+def test_read_irecv_serial_descriptor_uses_raw_langid_zero_request() -> None:
+    from dotpart.device.recovery import read_irecv_serial_descriptor
+
+    expected = "CPID:8030 BDID:0E ECID:00123456789ABC SRTG:[iBoot-9999.1]"
+    calls: list[tuple[object, ...]] = []
+
+    class FakeUsbDevice:
+        iSerialNumber = 3
+
+        @property
+        def langids(self):
+            raise AssertionError("Recovery reader must not require LANGID enumeration")
+
+        def ctrl_transfer(self, *args, **kwargs):
+            calls.append((*args, kwargs))
+            return _usb_string_descriptor(expected)
+
+    value, error = read_irecv_serial_descriptor(FakeUsbDevice())
+
+    assert value == expected
+    assert error is None
+    assert calls[0][:4] == (0x80, 0x06, 0x0303, 0)
+    assert calls[0][4] == 255
+    assert calls[0][5] == {"timeout": 1000}
+
+
+def test_read_irecv_serial_descriptor_retries_a_transient_control_error() -> None:
+    from dotpart.device.recovery import read_irecv_serial_descriptor
+
+    expected = "CPID:8030 BDID:0E ECID:1234"
+    attempts = 0
+
+    class FakeUsbDevice:
+        iSerialNumber = 1
+
+        def ctrl_transfer(self, *_args, **_kwargs):
+            nonlocal attempts
+            attempts += 1
+            if attempts == 1:
+                raise ValueError("temporary descriptor transport error")
+            return _usb_string_descriptor(expected)
+
+    value, error = read_irecv_serial_descriptor(FakeUsbDevice())
+
+    assert value == expected
+    assert error is None
+    assert attempts == 2
+
+
+def test_read_irecv_serial_descriptor_rejects_malformed_usb_response() -> None:
+    from dotpart.device.recovery import read_irecv_serial_descriptor
+
+    class FakeUsbDevice:
+        iSerialNumber = 2
+
+        def ctrl_transfer(self, *_args, **_kwargs):
+            return bytes((4, 0x02, 0, 0))
+
+    value, error = read_irecv_serial_descriptor(FakeUsbDevice(), attempts=1)
+
+    assert value is None
+    assert error == "InvalidStringDescriptor"
+
+
+def test_read_irecv_serial_descriptor_handles_missing_descriptor_index() -> None:
+    from dotpart.device.recovery import read_irecv_serial_descriptor
+
+    class FakeUsbDevice:
+        iSerialNumber = 0
+
+        def ctrl_transfer(self, *_args, **_kwargs):
+            raise AssertionError("No transfer should be attempted without an iSerialNumber")
+
+    value, error = read_irecv_serial_descriptor(FakeUsbDevice())
+
+    assert value is None
+    assert error == "NoSerialDescriptor"
