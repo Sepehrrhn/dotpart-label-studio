@@ -48,6 +48,8 @@ jobs:
         run: |
           [void][scriptblock]::Create((Get-Content "scripts\Apply-DotpartUpdate.ps1" -Raw))
           [void][scriptblock]::Create((Get-Content "scripts\create_update_package.ps1" -Raw))
+          [void][scriptblock]::Create((Get-Content "scripts\Create-UpdateFeed.ps1" -Raw))
+          [void][scriptblock]::Create((Get-Content "src\dotpart\resources\Install-DotpartUpdate.ps1" -Raw))
       - name: Build Windows app and full installer
         shell: pwsh
         run: |
