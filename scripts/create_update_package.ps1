@@ -3,9 +3,9 @@ param(
     [string]$BaselineSetup,
 
     [string]$NewBuildDir = "dist\DotpartLabelStudio",
-    [string]$OutputZip = "release\DotpartLabelStudio-Update-0.1.0-to-0.2.2-x64.zip",
+    [string]$OutputZip = "release\DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip",
     [string]$FromVersion = "0.1.0",
-    [string]$ToVersion = "0.2.2"
+    [string]$ToVersion = "0.2.3"
 )
 
 $ErrorActionPreference = "Stop"
