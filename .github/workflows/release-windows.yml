@@ -25,6 +25,8 @@ jobs:
         run: |
           [void][scriptblock]::Create((Get-Content "scripts\Apply-DotpartUpdate.ps1" -Raw))
           [void][scriptblock]::Create((Get-Content "scripts\create_update_package.ps1" -Raw))
+          [void][scriptblock]::Create((Get-Content "scripts\Create-UpdateFeed.ps1" -Raw))
+          [void][scriptblock]::Create((Get-Content "src\dotpart\resources\Install-DotpartUpdate.ps1" -Raw))
       - name: Build app and full installer
         shell: pwsh
         run: |
@@ -38,6 +40,8 @@ jobs:
           if ($Setup.Length -ge 100MB) {
             throw "Installer must be smaller than 100 MB. Actual size: $SizeMB MB"
           }
+          .\scripts\Create-UpdateFeed.ps1 -Version "0.2.3" -InstallerPath $Setup.FullName -OutputRoot "release\DotpartLabelStudio-UpdateFeed" -ReleaseNotes "بهبود شناسایی Recovery/DFU، گزارش دقیق محدودیت MDM و امکان بررسی و نصب به‌روزرسانی از داخل برنامه."
+          Compress-Archive -Path "release\DotpartLabelStudio-UpdateFeed\*" -DestinationPath "release\DotpartLabelStudio-UpdateFeed.zip" -CompressionLevel Optimal -Force
       - name: Download the verified 0.1.0 baseline installer and create differential update
         shell: pwsh
         env:
@@ -69,6 +73,12 @@ jobs:
             release/DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip
             release/DotpartLabelStudio-Update-0.2.2-to-0.2.3-x64.zip
           if-no-files-found: error
+      - name: Upload public in-app update feed bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: DotpartLabelStudio-UpdateFeed
+          path: release/DotpartLabelStudio-UpdateFeed.zip
+          if-no-files-found: error
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -76,4 +86,6 @@ jobs:
             release/DotpartLabelStudio-Setup-0.2.3-x64.exe
             release/DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip
             release/DotpartLabelStudio-Update-0.2.2-to-0.2.3-x64.zip
+            release/DotpartLabelStudio-UpdateFeed.zip
+            release/DotpartLabelStudio-UpdateFeed/stable.json
           generate_release_notes: true
