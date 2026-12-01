@@ -168,7 +168,7 @@ def read_irecv_serial_descriptor(
         decoded = "".join(
             chr(response[offset]) if response[offset + 1] == 0 else "?"
             for offset in range(2, descriptor_length, 2)
-        ).rstrip("\\x00")
+        )
         if decoded:
             return decoded, None
         return None, "EmptySerialDescriptor"
