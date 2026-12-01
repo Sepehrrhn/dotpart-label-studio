@@ -59,7 +59,7 @@ class _DownloadWorker(QThread):
                 self.progress_changed.emit,
             )
             self.completed.emit(str(installer))
-        except Exception as exc:
+        except (UpdateError, OSError, ValueError, HTTPException) as exc:
             self.failed.emit(str(exc))
 
 
