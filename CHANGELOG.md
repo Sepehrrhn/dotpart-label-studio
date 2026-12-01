@@ -8,6 +8,10 @@
 - Remove generic Activation Lock/Setup Assistant warnings when the device state has not established either condition.
 - Add unit coverage for raw descriptor reads, retry and malformed responses, and MDM-specific Lockdown errors.
 - Build differential updates from both 0.1.0 and 0.2.2 to 0.2.3.
+- Check for stable updates silently at application startup and expose the available version in the main window.
+- Add a one-click in-app update flow with progress reporting, strict Dotpart HTTPS host validation, installer size/SHA-256 verification, silent Inno Setup hand-off and application restart.
+- Keep the private GitHub repository private; the client consumes a read-only update manifest hosted on dotpart.ir and embeds no GitHub credentials.
+- Generate a versioned public update-feed bundle from the Windows CI build.
 
 ## 0.2.2
 - Fix differential updates for existing 0.1.0 installations whose Inno Setup Apps & Features display name includes the version suffix.
