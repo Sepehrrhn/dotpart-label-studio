@@ -72,6 +72,17 @@ jobs:
           $BaselineSetup = Get-ChildItem -LiteralPath $BaselineDir -Filter "DotpartLabelStudio-Setup-0.1.0-x64.exe" -File -Recurse | Select-Object -First 1
           if (-not $BaselineSetup) { throw "The verified 0.1.0 baseline installer could not be downloaded." }
           .\scripts\create_update_package.ps1 -BaselineSetup $BaselineSetup.FullName -NewBuildDir "dist\DotpartLabelStudio" -OutputZip "release\DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip" -FromVersion "0.1.0" -ToVersion "0.2.3"
+      - name: Download the verified 0.2.2 baseline installer and create the current-user update
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $BaselineDir = Join-Path $env:RUNNER_TEMP "dotpart-update-022-baseline"
+          New-Item -ItemType Directory -Force -Path $BaselineDir | Out-Null
+          gh run download 46583676800 --repo $env:GITHUB_REPOSITORY --name DotpartLabelStudio-Windows-x64 --dir $BaselineDir
+          $BaselineSetup = Get-ChildItem -LiteralPath $BaselineDir -Filter "DotpartLabelStudio-Setup-0.2.2-x64.exe" -File -Recurse | Select-Object -First 1
+          if (-not $BaselineSetup) { throw "The verified 0.2.2 baseline installer could not be downloaded." }
+          .\scripts\create_update_package.ps1 -BaselineSetup $BaselineSetup.FullName -NewBuildDir "dist\DotpartLabelStudio" -OutputZip "release\DotpartLabelStudio-Update-0.2.2-to-0.2.3-x64.zip" -FromVersion "0.2.2" -ToVersion "0.2.3"
       - name: Upload Windows full installer
         uses: actions/upload-artifact@v4
         with:
