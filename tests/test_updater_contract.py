@@ -9,7 +9,15 @@ def test_updater_verifies_registered_product_version_and_install_path() -> None:
     assert "DisplayName" in UPDATER
     assert "DisplayVersion" in UPDATER
     assert "InstallLocation" in UPDATER
+    assert "'Inno Setup: App Path'" in UPDATER
     assert "{B1E4A5CD-7D9D-4DF1-83FD-3C2E8B4F779A}" in UPDATER
+
+
+def test_updater_accepts_default_inno_setup_display_name_variants() -> None:
+    assert '"$($manifest.appName) $($manifest.fromVersion)"' in UPDATER
+    assert '"$($manifest.appName) version $($manifest.fromVersion)"' in UPDATER
+    assert "$validDisplayNames -contains $candidateDisplayName" in UPDATER
+    assert '[string]$candidate.DisplayVersion -eq [string]$manifest.fromVersion' in UPDATER
 
 
 def test_different_010_build_hash_does_not_block_a_verified_upgrade() -> None:
