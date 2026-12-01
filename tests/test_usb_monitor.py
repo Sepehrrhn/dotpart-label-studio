@@ -38,8 +38,8 @@ def test_recovery_presence_probe_uses_bus_address_without_string_descriptors(
     import asyncio
 
     import libusb_package
-    import usb.core
     import pymobiledevice3.usbmux as usbmux_module
+    import usb.core
 
     from dotpart.device.detection import probe_device_presence
 
