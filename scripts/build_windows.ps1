@@ -7,6 +7,12 @@ if (-not $Python) {
     throw "Python 3.11+ is required on the BUILD machine only. End users do not install Python."
 }
 
+$AppVersion = (py -3.11 -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])").Trim()
+if ($LASTEXITCODE -ne 0 -or $AppVersion -notmatch '^\d+(\.\d+){1,3}$') {
+    throw "Could not read a valid application version from pyproject.toml."
+}
+$env:APP_VERSION = $AppVersion
+
 if (-not (Test-Path ".build-venv")) {
     py -3.11 -m venv .build-venv
 }
@@ -30,20 +36,23 @@ if ($Signature.Status -ne "Valid" -or $Signature.SignerCertificate.Subject -notm
 
 # PyInstaller Qt hooks collect only runtime Qt modules/plugins actually imported.
 # Do not collect the complete PySide6 or pymobiledevice3 distributions.
-& $VenvPython -m PyInstaller `
-    --noconfirm `
-    --clean `
-    --windowed `
-    --name DotpartLabelStudio `
-    --paths src `
-    --add-data "src\dotpart\resources;dotpart\resources" `
-    --hidden-import pymobiledevice3.lockdown `
-    --hidden-import pymobiledevice3.usbmux `
-    --hidden-import pymobiledevice3.irecv_devices `
-    --collect-all usb `
-    --collect-all libusb_package `
-    --collect-all barcode `
-    src\dotpart\app.py
+$PyInstallerArgs = @(
+    "--noconfirm",
+    "--clean",
+    "--windowed",
+    "--name", "DotpartLabelStudio",
+    "--paths", "src",
+    "--add-data", "src\dotpart\resources;dotpart\resources",
+    "--hidden-import", "pymobiledevice3.lockdown",
+    "--hidden-import", "pymobiledevice3.usbmux",
+    "--hidden-import", "pymobiledevice3.irecv_devices",
+    "--collect-all", "usb",
+    "--collect-all", "libusb_package",
+    "--collect-all", "barcode",
+    "src\dotpart\app.py"
+)
+& $VenvPython -m PyInstaller @PyInstallerArgs
 
+Write-Host "Application version: $env:APP_VERSION"
 Write-Host "Build output: $Root\dist\DotpartLabelStudio"
 Write-Host "Next: compile installer\DotpartLabelStudio.iss with Inno Setup 6."

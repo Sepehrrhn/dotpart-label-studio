@@ -1,5 +1,8 @@
 #define MyAppName "Dotpart Label Studio"
-#define MyAppVersion "0.2.3"
+#define MyAppVersion GetEnv("APP_VERSION")
+#if MyAppVersion == ""
+  #error APP_VERSION must be set before compiling the installer.
+#endif
 #define MyAppPublisher "Dotpart"
 #define MyAppExeName "DotpartLabelStudio.exe"
 
