@@ -93,5 +93,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DotpartLabelStudio-Update-0.2.3-x64
-          path: release/DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip
+          path: |
+            release/DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip
+            release/DotpartLabelStudio-Update-0.2.2-to-0.2.3-x64.zip
           if-no-files-found: error
