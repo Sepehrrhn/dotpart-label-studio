@@ -149,6 +149,11 @@ def check_for_update(
         raise UpdateError("نام فایل نصب‌کننده معتبر نیست.")
     if not filename.endswith(f"-{latest}-x64.exe"):
         raise UpdateError("نسخه نام فایل نصب‌کننده با نسخه اعلام‌شده یکسان نیست.")
+    expected_path = (
+        f"/wp-content/uploads/dotpart-label-studio/{latest}/{filename}"
+    )
+    if unquote(urlsplit(installer_url).path) != expected_path:
+        raise UpdateError("مسیر نصب‌کننده با مسیر استاندارد انتشار دات‌پارت مطابقت ندارد.")
 
     notes = manifest.get("release_notes", "")
     published = manifest.get("published_at", "")
