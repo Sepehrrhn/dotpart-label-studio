@@ -5,7 +5,7 @@
 - Accept only the known Dotpart display-name variants while continuing to require the exact installed DisplayVersion and AppId.
 - Read the installation directory from InstallLocation, with Inno Setup: App Path as a fallback.
 - Set a stable, version-independent uninstall display name for future full installations.
-- Expand updater contract tests for the default Inno Setup registry values.
+- Add contract tests and a Windows end-to-end check that applies the generated delta to a temporary 0.1.0 installation and verifies the final executable hash.
 
 ## 0.2.1
 - Fix differential updates for valid 0.1.0 installations whose executable was built from a different CI build.
