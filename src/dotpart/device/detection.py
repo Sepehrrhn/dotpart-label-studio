@@ -108,18 +108,29 @@ async def detect_normal_mode_devices(
                 )
             )
         except Exception as exc:  # noqa: BLE001 - preserve partial USB discovery on Lockdown failures
+            error_type = type(exc).__name__
+            if request_pairing and error_type == "MCProtectedError":
+                failure_message = (
+                    "سیاست پیکربندی مدیریت‌شده (MDM) درخواست Pairing این رایانه را مسدود کرد؛ "
+                    "این خطا به‌تنهایی وضعیت Activation Lock را مشخص نمی‌کند."
+                )
+            elif request_pairing:
+                failure_message = (
+                    "درخواست Trust/Pairing کامل نشد؛ قفل گوشی و پیام‌های روی آیفون را بررسی کنید. "
+                    "این نتیجه به‌تنهایی علت محدودیت را مشخص نمی‌کند."
+                )
+            else:
+                failure_message = (
+                    "دستگاه در USB شناسایی شد، اما اطلاعات Lockdown قابل خواندن نبود."
+                )
             results.append(
                 DetectedDevice(
                     transport="usbmux/lockdown",
                     udid=serial,
                     connection_mode="Normal",
                     warnings=[
-                        (
-                            "درخواست اعتماد کامل نشد؛ گوشی را باز کنید و در صورت نمایش پیام، Trust را بزنید."
-                            if request_pairing
-                            else "دستگاه در USB شناسایی شد، اما اطلاعات Lockdown قابل خواندن نبود."
-                        ),
-                        f"جزئیات فنی: {type(exc).__name__}؛ شناسه‌ها در گزارش پنهان می‌مانند.",
+                        failure_message,
+                        f"جزئیات فنی: {error_type}؛ شناسه‌ها در گزارش پنهان می‌مانند.",
                     ],
                 )
             )
@@ -128,12 +139,18 @@ async def detect_normal_mode_devices(
         message = "سرویس اپل آماده است؛ دستگاهی از طریق USB در حالت عادی دیده نشد."
     elif results and all(not item.product_type for item in results):
         message = f"{len(results)} دستگاه USB دیده شد؛ اطلاعات کامل Lockdown در دسترس نیست."
-        warnings.append(
-            "درخواست Trust موفق نشد یا دستگاه در وضعیت Setup Assistant/Activation Lock است؛ "
-            "محدودیت دسترسی Lockdown ممکن است مانع خواندن فیلدها شود."
-            if request_pairing
-            else "برای برد Activation Lock، محدودیت دسترسی Lockdown ممکن است مانع خواندن بعضی فیلدها شود."
+        has_mdm_pairing_block = any(
+            "MCProtectedError" in " ".join(item.warnings) for item in results
         )
+        if request_pairing and not has_mdm_pairing_block:
+            warnings.append(
+                "دستگاه از طریق USB دیده شد، اما اطلاعات کامل Lockdown در دسترس نبود. "
+                "این اسکن به‌تنهایی نمی‌تواند MDM، Setup Assistant یا Activation Lock را از هم تشخیص دهد."
+            )
+        elif not request_pairing:
+            warnings.append(
+                "اطلاعات کامل Lockdown در دسترس نبود؛ Pairing فقط با درخواست صریح کاربر انجام می‌شود."
+            )
     elif request_pairing:
         message = "اتصال مورداعتماد برقرار شد؛ اطلاعاتی که Lockdown در این وضعیت ارائه می‌کند خوانده شد."
     else:
@@ -233,16 +250,16 @@ async def probe_device_presence(timeout_seconds: float = 4.0) -> tuple[tuple[str
                 mode = classify_apple_product_id(product_id)
                 if mode is None:
                     continue
-                try:
-                    serial_descriptor = getattr(device, "serial_number", None)
-                except Exception:  # noqa: BLE001 - descriptor may require a driver
-                    serial_descriptor = None
+                # Bus/address identify a currently attached USB endpoint without
+                # polling its string descriptors every 2.5 seconds. This avoids
+                # PyUSB LANGID failures in the lightweight presence monitor.
                 signature.add(
                     (
                         "recovery",
                         mode,
                         f"{product_id:04X}",
-                        str(serial_descriptor or ""),
+                        str(getattr(device, "bus", "") or ""),
+                        str(getattr(device, "address", "") or ""),
                     )
                 )
     except Exception as exc:  # noqa: BLE001 - optional libusb/driver availability
