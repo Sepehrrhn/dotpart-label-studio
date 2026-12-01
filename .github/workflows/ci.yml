@@ -55,7 +55,7 @@ jobs:
           $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $Iscc)) { throw "Inno Setup compiler not found." }
           & $Iscc installer\DotpartLabelStudio.iss
-          $Setup = Get-Item "release\DotpartLabelStudio-Setup-0.2.1-x64.exe"
+          $Setup = Get-Item "release\DotpartLabelStudio-Setup-0.2.2-x64.exe"
           $SizeMB = [math]::Round($Setup.Length / 1MB, 2)
           Write-Host "Installer size: $SizeMB MB"
           if ($Setup.Length -ge 100MB) {
@@ -71,16 +71,16 @@ jobs:
           gh run download 46417554618 --repo $env:GITHUB_REPOSITORY --name DotpartLabelStudio-Windows-x64 --dir $BaselineDir
           $BaselineSetup = Get-ChildItem -LiteralPath $BaselineDir -Filter "DotpartLabelStudio-Setup-0.1.0-x64.exe" -File -Recurse | Select-Object -First 1
           if (-not $BaselineSetup) { throw "The verified 0.1.0 baseline installer could not be downloaded." }
-          .\scripts\create_update_package.ps1 -BaselineSetup $BaselineSetup.FullName -NewBuildDir "dist\DotpartLabelStudio" -OutputZip "release\DotpartLabelStudio-Update-0.1.0-to-0.2.1-x64.zip" -FromVersion "0.1.0" -ToVersion "0.2.1"
+          .\scripts\create_update_package.ps1 -BaselineSetup $BaselineSetup.FullName -NewBuildDir "dist\DotpartLabelStudio" -OutputZip "release\DotpartLabelStudio-Update-0.1.0-to-0.2.2-x64.zip" -FromVersion "0.1.0" -ToVersion "0.2.2"
       - name: Upload Windows full installer
         uses: actions/upload-artifact@v4
         with:
           name: DotpartLabelStudio-Windows-x64
-          path: release/DotpartLabelStudio-Setup-0.2.1-x64.exe
+          path: release/DotpartLabelStudio-Setup-0.2.2-x64.exe
           if-no-files-found: error
       - name: Upload differential update
         uses: actions/upload-artifact@v4
         with:
-          name: DotpartLabelStudio-Update-0.2.1-x64
-          path: release/DotpartLabelStudio-Update-0.1.0-to-0.2.1-x64.zip
+          name: DotpartLabelStudio-Update-0.2.2-x64
+          path: release/DotpartLabelStudio-Update-0.1.0-to-0.2.2-x64.zip
           if-no-files-found: error
