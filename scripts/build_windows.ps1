@@ -36,6 +36,7 @@ if ($Signature.Status -ne "Valid" -or $Signature.SignerCertificate.Subject -notm
     --windowed `
     --name DotpartLabelStudio `
     --paths src `
+    --add-data "src\dotpart\resources;dotpart\resources" `
     --hidden-import pymobiledevice3.lockdown `
     --hidden-import pymobiledevice3.usbmux `
     --hidden-import pymobiledevice3.irecv_devices `
