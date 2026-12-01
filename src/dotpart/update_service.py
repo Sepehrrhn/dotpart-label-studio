@@ -63,7 +63,7 @@ def _validate_update_url(url: str) -> None:
 
     if (
         parts.scheme != "https"
-        or not (hostname == _URL_HOST or hostname.endswith("." + _URL_HOST))
+        or hostname != _URL_HOST
         or port not in (None, 443)
         or parts.username is not None
         or parts.password is not None
