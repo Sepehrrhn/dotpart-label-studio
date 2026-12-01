@@ -104,6 +104,21 @@ def test_private_or_untrusted_download_hosts_are_rejected(monkeypatch) -> None:
         check_for_update("0.2.3")
 
 
+def test_installer_path_must_match_the_versioned_dotpart_release_directory(
+    monkeypatch,
+) -> None:
+    manifest = _manifest()
+    manifest["installer"]["url"] = "https://dotpart.ir/uploads/installer.exe"
+    response = FakeResponse(
+        json.dumps(manifest).encode(),
+        "https://dotpart.ir/wp-content/uploads/stable.json",
+    )
+    monkeypatch.setattr("dotpart.update_service.urlopen", lambda *_args, **_kwargs: response)
+
+    with pytest.raises(UpdateError, match="مسیر استاندارد"):
+        check_for_update("0.2.3")
+
+
 def test_wrong_product_identity_is_rejected(monkeypatch) -> None:
     manifest = _manifest()
     manifest["app_id"] = "{00000000-0000-0000-0000-000000000000}"
