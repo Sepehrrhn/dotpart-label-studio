@@ -79,6 +79,7 @@ class UpdateDialog(QDialog):
         self._build_ui()
         if self._update is not None:
             self._show_update(self._update)
+            QTimer.singleShot(0, self.install_update)
         else:
             self.check_for_updates()
 
@@ -155,6 +156,7 @@ class UpdateDialog(QDialog):
         worker.completed.connect(self._check_completed)
         worker.failed.connect(self._operation_failed)
         worker.finished.connect(self._worker_finished)
+        worker.finished.connect(worker.deleteLater)
         self._worker = worker
         worker.start()
 
@@ -166,6 +168,7 @@ class UpdateDialog(QDialog):
             self.install_button.setEnabled(False)
             return
         self._show_update(update)
+        QTimer.singleShot(0, self.install_update)
 
     def _show_update(self, update: UpdateInfo) -> None:
         self._update = update
@@ -188,19 +191,6 @@ class UpdateDialog(QDialog):
         if self._update is None:
             return
         update = self._update
-        answer = QMessageBox.question(
-            self,
-            "تأیید نصب به‌روزرسانی",
-            f"نسخه {update.version} دانلود و نصب شود؟\n\n"
-            "برنامه هنگام نصب بسته و پس از موفقیت دوباره اجرا می‌شود. "
-            "بانک اطلاعاتی، قالب‌ها و پروفایل چاپگرها خارج از پوشه نصب هستند "
-            "و در این عملیات حذف نمی‌شوند.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.Yes,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-
         self.check_button.setEnabled(False)
         self.install_button.setEnabled(False)
         self.progress.setRange(0, 100)
