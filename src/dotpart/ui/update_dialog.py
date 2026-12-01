@@ -192,6 +192,8 @@ class UpdateDialog(QDialog):
     def install_update(self) -> None:
         if self._update is None:
             return
+        if self._worker is not None and self._worker.isRunning():
+            return
         update = self._update
         self.check_button.setEnabled(False)
         self.install_button.setEnabled(False)
