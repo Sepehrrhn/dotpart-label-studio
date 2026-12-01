@@ -2,13 +2,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QThread, Qt, QTimer, Signal
+from http.client import HTTPException
+
+from PySide6.QtCore import Qt, QThread, QTimer, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QHBoxLayout,
-    QMessageBox,
     QLabel,
+    QMessageBox,
     QProgressBar,
     QPushButton,
     QVBoxLayout,
@@ -36,7 +38,7 @@ class UpdateCheckWorker(QThread):
     def run(self) -> None:
         try:
             self.completed.emit(check_for_update(__version__))
-        except Exception as exc:
+        except (UpdateError, OSError, ValueError, HTTPException) as exc:
             self.failed.emit(str(exc))
 
 
