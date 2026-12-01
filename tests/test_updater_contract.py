@@ -18,16 +18,34 @@ def test_updater_accepts_default_inno_setup_display_name_variants() -> None:
     assert '"$($manifest.appName) $($manifest.fromVersion)"' in UPDATER
     assert '"$($manifest.appName) version $($manifest.fromVersion)"' in UPDATER
     assert "$validDisplayNames -contains $candidateDisplayName" in UPDATER
-    assert '[string]$candidate.DisplayVersion -eq [string]$manifest.fromVersion' in UPDATER
+    assert '$registeredDisplayVersion = [string]$registration.DisplayVersion' in UPDATER
+
+
+def test_stale_registry_version_requires_an_exact_baseline_executable_hash() -> None:
+    assert "if ($registeredDisplayVersion -ne [string]$manifest.fromVersion) {" in UPDATER
+    stale_version_block = UPDATER.split(
+        "if ($registeredDisplayVersion -ne [string]$manifest.fromVersion) {",
+        maxsplit=1,
+    )[1].split("    Write-Warning", maxsplit=1)[0]
+    assert "if ($actualBaseHash -ne $expectedBaseHash)" in stale_version_block
+    assert "No files were changed." in stale_version_block
+    assert "matches the exact $($manifest.fromVersion) baseline" in UPDATER
 
 
 def test_different_010_build_hash_does_not_block_a_verified_upgrade() -> None:
     mismatch_block = UPDATER.split(
-        "if ($actualBaseHash -ne [string]$manifest.baseExecutableSha256) {",
+        "} elseif ($actualBaseHash -ne $expectedBaseHash) {",
         maxsplit=1,
     )[1].split("} else {", maxsplit=1)[0]
     assert "Write-Warning" in mismatch_block
     assert "throw" not in mismatch_block
+
+
+def test_successful_update_changes_windows_display_version_and_rolls_back_on_failure() -> None:
+    assert 'Set-ItemProperty -LiteralPath $registrationPath -Name "DisplayVersion" -Value ([string]$manifest.toVersion)' in UPDATER
+    assert "$registryVersionUpdated = $true" in UPDATER
+    assert "$registeredDisplayVersion" in UPDATER
+    assert "The previous Windows DisplayVersion could not be restored automatically" in UPDATER
 
 
 def test_update_package_uses_versioned_manifest_and_inno_app_id() -> None:
@@ -39,6 +57,9 @@ def test_update_package_uses_versioned_manifest_and_inno_app_id() -> None:
 def test_windows_package_build_executes_the_delta_against_the_baseline() -> None:
     assert "& $updater -InstallDir $BaselineInstallDir" in PACKAGE_BUILDER
     assert "$updatedExecutableHash -ne $targetExecutableHash" in PACKAGE_BUILDER
+    assert 'if ($FromVersion -eq "0.2.2")' in PACKAGE_BUILDER
+    assert 'Set-ItemProperty -LiteralPath $testRegistrationPath -Name "DisplayVersion" -Value "0.1.0"' in PACKAGE_BUILDER
+    assert '$updatedRegistration.DisplayVersion -ne $ToVersion' in PACKAGE_BUILDER
     assert "End-to-end differential update validation passed." in PACKAGE_BUILDER
 
 
