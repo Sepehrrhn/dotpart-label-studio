@@ -539,8 +539,7 @@ class DevicePanel(QWidget):
             )
         if result.devices:
             warnings.append(
-                "اطلاعاتی که در دسترس نبودند حدس زده نشده‌اند. بردی که در Activation Lock یا Setup Assistant مانده باشد "
-                "ممکن است حتی درخواست Trust را هم نتواند تأیید کند."
+                "اطلاعاتی که از رابط فعلی دستگاه قابل‌دسترسی نبودند، حدس زده نشده‌اند."
             )
         self.details.setPlainText("\n".join(warnings) if warnings else "هشداری گزارش نشد.")
 
