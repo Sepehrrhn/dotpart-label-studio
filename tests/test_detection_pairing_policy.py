@@ -82,7 +82,7 @@ def test_mdm_protected_pairing_error_is_reported_without_claiming_activation_loc
 
     result = asyncio.run(detect_normal_mode_devices(request_pairing=True))
 
-    warning_text = " ".join(result.devices[0].warnings)
+    warning_text = " ".join(result.warnings + result.devices[0].warnings)
     assert "MDM" in warning_text
     assert "Activation Lock" not in warning_text
     assert "MCProtectedError" in warning_text
