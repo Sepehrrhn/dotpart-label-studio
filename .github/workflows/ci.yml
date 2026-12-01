@@ -63,6 +63,8 @@ jobs:
           if ($Setup.Length -ge 100MB) {
             throw "Installer must be smaller than 100 MB. Actual size: $SizeMB MB"
           }
+          .\scripts\Create-UpdateFeed.ps1 -Version "0.2.3" -InstallerPath $Setup.FullName -OutputRoot "release\DotpartLabelStudio-UpdateFeed" -ReleaseNotes "بهبود شناسایی Recovery/DFU، گزارش دقیق محدودیت MDM و امکان بررسی و نصب به‌روزرسانی از داخل برنامه."
+          Compress-Archive -Path "release\DotpartLabelStudio-UpdateFeed\*" -DestinationPath "release\DotpartLabelStudio-UpdateFeed.zip" -CompressionLevel Optimal -Force
       - name: Download the verified 0.1.0 baseline installer and create differential update
         shell: pwsh
         env:
@@ -90,6 +92,12 @@ jobs:
         with:
           name: DotpartLabelStudio-Windows-x64
           path: release/DotpartLabelStudio-Setup-0.2.3-x64.exe
+          if-no-files-found: error
+      - name: Upload in-app update feed
+        uses: actions/upload-artifact@v4
+        with:
+          name: DotpartLabelStudio-UpdateFeed
+          path: release/DotpartLabelStudio-UpdateFeed.zip
           if-no-files-found: error
       - name: Upload differential update
         uses: actions/upload-artifact@v4
