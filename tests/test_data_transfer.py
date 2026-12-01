@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from dotpart.dataio import export_csv, export_xlsx, import_csv, import_xlsx
 from dotpart.database import BoardRecord, BoardRepository, Database
+from dotpart.dataio import export_csv, export_xlsx, import_csv, import_xlsx
 
 
 def _sample_records() -> list[BoardRecord]:

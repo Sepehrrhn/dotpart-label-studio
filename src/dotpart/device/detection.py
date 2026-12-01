@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import dataclass
 
 from dotpart.core.models import DetectedDevice
@@ -10,6 +11,8 @@ from dotpart.device.recovery import (
     classify_apple_product_id,
     detect_recovery_mode_devices,
 )
+
+LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -25,12 +28,16 @@ class DeviceDetectionError(RuntimeError):
     pass
 
 
-async def detect_normal_mode_devices(timeout_seconds: float = 8.0) -> DetectionResult:
+async def detect_normal_mode_devices(
+    timeout_seconds: float = 8.0,
+    *,
+    request_pairing: bool = False,
+) -> DetectionResult:
     """Discover USB devices through Apple usbmux and read Lockdown values.
 
-    Pairing is explicitly disabled. This avoids creating a pairing record or
-    prompting the phone to trust the workstation, which is important for boards
-    left at the Activation Lock / Setup Assistant screen.
+    Pairing is disabled during automatic scans. A separate, explicit user action
+    may request pairing so the phone can display its Trust dialog. Only that path
+    creates a local pairing record, after the user approves on the device.
     """
     try:
         from pymobiledevice3.lockdown import create_using_usbmux
@@ -74,35 +81,56 @@ async def detect_normal_mode_devices(timeout_seconds: float = 8.0) -> DetectionR
                 async with await create_using_usbmux(
                     serial=device_serial,
                     connection_type=device_connection_type,
-                    autopair=False,
-                    pair_timeout=0,
+                    autopair=request_pairing,
+                    pair_timeout=90 if request_pairing else 0,
                 ) as lockdown:
                     return normalize_lockdown_values(
                         dict(lockdown.all_values),
                         udid=device_serial,
                     )
 
-            device = await asyncio.wait_for(read_device(), timeout=timeout_seconds)
+            operation_timeout = timeout_seconds + 105 if request_pairing else timeout_seconds
+            device = await asyncio.wait_for(read_device(), timeout=operation_timeout)
             device.transport = f"usbmux/lockdown ({connection_type})"
             results.append(device)
         except TimeoutError:
+            timeout_warning = (
+                "مهلت انتظار برای Trust تمام شد؛ قفل آیفون را باز کنید، پیام اعتماد را تأیید کنید و دوباره تلاش کنید."
+                if request_pairing
+                else "دستگاه در USB شناسایی شد، اما پاسخ Lockdown در زمان مقرر دریافت نشد."
+            )
             results.append(
                 DetectedDevice(
                     transport="usbmux/lockdown",
                     udid=serial,
                     connection_mode="Normal",
-                    warnings=["دستگاه در USB شناسایی شد، اما پاسخ Lockdown در زمان مقرر دریافت نشد."],
+                    warnings=[timeout_warning],
                 )
             )
         except Exception as exc:  # noqa: BLE001 - preserve partial USB discovery on Lockdown failures
+            error_type = type(exc).__name__
+            if request_pairing and error_type == "MCProtectedError":
+                failure_message = (
+                    "سیاست پیکربندی مدیریت‌شده (MDM) درخواست Pairing این رایانه را مسدود کرد؛ "
+                    "از این خطا به‌تنهایی نمی‌توان وضعیت قفل فعال‌سازی دستگاه را تعیین کرد."
+                )
+            elif request_pairing:
+                failure_message = (
+                    "درخواست Trust/Pairing کامل نشد؛ قفل گوشی و پیام‌های روی آیفون را بررسی کنید. "
+                    "این نتیجه به‌تنهایی علت محدودیت را مشخص نمی‌کند."
+                )
+            else:
+                failure_message = (
+                    "دستگاه در USB شناسایی شد، اما اطلاعات Lockdown قابل خواندن نبود."
+                )
             results.append(
                 DetectedDevice(
                     transport="usbmux/lockdown",
                     udid=serial,
                     connection_mode="Normal",
                     warnings=[
-                        "دستگاه در USB شناسایی شد، اما اطلاعات Lockdown قابل خواندن نبود.",
-                        f"جزئیات فنی: {type(exc).__name__}؛ شناسه‌ها در گزارش پنهان می‌مانند.",
+                        failure_message,
+                        f"جزئیات فنی: {error_type}؛ شناسه‌ها در گزارش پنهان می‌مانند.",
                     ],
                 )
             )
@@ -111,18 +139,39 @@ async def detect_normal_mode_devices(timeout_seconds: float = 8.0) -> DetectionR
         message = "سرویس اپل آماده است؛ دستگاهی از طریق USB در حالت عادی دیده نشد."
     elif results and all(not item.product_type for item in results):
         message = f"{len(results)} دستگاه USB دیده شد؛ اطلاعات کامل Lockdown در دسترس نیست."
-        warnings.append(
-            "برای برد Activation Lock، محدودیت دسترسی Lockdown ممکن است مانع خواندن بعضی فیلدها شود."
+        has_mdm_pairing_block = any(
+            "MCProtectedError" in " ".join(item.warnings) for item in results
         )
+        if request_pairing and not has_mdm_pairing_block:
+            warnings.append(
+                "دستگاه از طریق USB دیده شد، اما اطلاعات کامل Lockdown در دسترس نبود. "
+                "این اسکن به‌تنهایی نمی‌تواند MDM، Setup Assistant یا Activation Lock را از هم تشخیص دهد."
+            )
+        elif not request_pairing:
+            warnings.append(
+                "اطلاعات کامل Lockdown در دسترس نبود؛ Pairing فقط با درخواست صریح کاربر انجام می‌شود."
+            )
+    elif request_pairing:
+        message = "اتصال مورداعتماد برقرار شد؛ اطلاعاتی که Lockdown در این وضعیت ارائه می‌کند خوانده شد."
     else:
         message = f"{len(results)} دستگاه USB در حالت عادی شناسایی شد."
 
     return DetectionResult(results, True, message, warnings)
 
 
-async def detect_all_devices(timeout_seconds: float = 8.0) -> DetectionResult:
-    """Combine non-pairing usbmux discovery with read-only Recovery/DFU scanning."""
-    normal = await detect_normal_mode_devices(timeout_seconds=timeout_seconds)
+async def detect_all_devices(
+    timeout_seconds: float = 8.0,
+    *,
+    request_pairing: bool = False,
+) -> DetectionResult:
+    """Combine usbmux discovery with read-only Recovery/DFU scanning.
+
+    Pairing is opt-in and is only requested after an explicit user action.
+    """
+    normal = await detect_normal_mode_devices(
+        timeout_seconds=timeout_seconds,
+        request_pairing=request_pairing,
+    )
     recovery = await asyncio.to_thread(detect_recovery_mode_devices)
 
     devices = list(normal.devices)
@@ -182,8 +231,8 @@ async def probe_device_presence(timeout_seconds: float = 4.0) -> tuple[tuple[str
                         str(serial),
                     )
                 )
-    except Exception:  # noqa: BLE001 - absence of usbmux must not disable DFU probing
-        pass
+    except Exception as exc:  # noqa: BLE001 - absence of usbmux must not disable DFU probing
+        LOGGER.debug("usbmux presence probe failed: %s", type(exc).__name__)
 
     try:
         import libusb_package
@@ -201,20 +250,20 @@ async def probe_device_presence(timeout_seconds: float = 4.0) -> tuple[tuple[str
                 mode = classify_apple_product_id(product_id)
                 if mode is None:
                     continue
-                try:
-                    serial_descriptor = getattr(device, "serial_number", None)
-                except Exception:  # noqa: BLE001 - descriptor may require a driver
-                    serial_descriptor = None
+                # Bus/address identify a currently attached USB endpoint without
+                # polling its string descriptors every 2.5 seconds. This avoids
+                # PyUSB LANGID failures in the lightweight presence monitor.
                 signature.add(
                     (
                         "recovery",
                         mode,
                         f"{product_id:04X}",
-                        str(serial_descriptor or ""),
+                        str(getattr(device, "bus", "") or ""),
+                        str(getattr(device, "address", "") or ""),
                     )
                 )
-    except Exception:  # noqa: BLE001 - optional libusb/driver availability
-        pass
+    except Exception as exc:  # noqa: BLE001 - optional libusb/driver availability
+        LOGGER.debug("libusb presence probe failed: %s", type(exc).__name__)
 
     return tuple(sorted(signature))
 

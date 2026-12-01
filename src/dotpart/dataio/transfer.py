@@ -1,12 +1,12 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from dotpart.database import BoardRecord, BoardRepository
-
 
 TEXT_FIELDS = (
     "category",
@@ -71,7 +71,10 @@ def _record_from_row(row: dict[str, Any]) -> BoardRecord:
     """Convert external fields into a new local board without importing foreign IDs."""
     values: dict[str, Any] = {}
     for name in TEXT_FIELDS:
-        values[name] = _safe_text(row.get(name))
+        text_value = _safe_text(row.get(name))
+        # The local SQLite schema requires notes to be non-NULL.
+        # Missing or blank file cells should therefore become an empty string.
+        values[name] = "" if name == "notes" and text_value is None else text_value
     for name in INTEGER_FIELDS:
         values[name] = _optional_integer(row.get(name), name)
 
