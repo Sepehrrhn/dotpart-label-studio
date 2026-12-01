@@ -1,5 +1,5 @@
 #define MyAppName "Dotpart Label Studio"
-#define MyAppVersion "0.2.1"
+#define MyAppVersion "0.2.2"
 #define MyAppPublisher "Dotpart"
 #define MyAppExeName "DotpartLabelStudio.exe"
 
@@ -7,6 +7,7 @@
 AppId={{B1E4A5CD-7D9D-4DF1-83FD-3C2E8B4F779A}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+UninstallDisplayName={#MyAppName}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={localappdata}\Programs\Dotpart Label Studio
 DefaultGroupName={#MyAppName}
