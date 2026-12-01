@@ -14,10 +14,11 @@ def test_updater_verifies_registered_product_version_and_install_path() -> None:
     assert "{B1E4A5CD-7D9D-4DF1-83FD-3C2E8B4F779A}" in UPDATER
 
 
-def test_updater_accepts_default_inno_setup_display_name_variants() -> None:
-    assert '"$($manifest.appName) $($manifest.fromVersion)"' in UPDATER
-    assert '"$($manifest.appName) version $($manifest.fromVersion)"' in UPDATER
-    assert "$validDisplayNames -contains $candidateDisplayName" in UPDATER
+def test_updater_uses_the_fixed_app_id_not_a_version_dependent_display_name() -> None:
+    assert '$uninstallKeyName = "$($manifest.appId)_is1"' in UPDATER
+    assert '$registrationPath = $registryPath' in UPDATER
+    assert "DisplayName must never be used to reject this exact AppId registration" in UPDATER
+    assert "$validDisplayNames -contains $candidateDisplayName" not in UPDATER
     assert '$registeredDisplayVersion = [string]$registration.DisplayVersion' in UPDATER
 
 
@@ -59,6 +60,7 @@ def test_windows_package_build_executes_the_delta_against_the_baseline() -> None
     assert "$updatedExecutableHash -ne $targetExecutableHash" in PACKAGE_BUILDER
     assert 'if ($FromVersion -eq "0.2.2")' in PACKAGE_BUILDER
     assert 'Set-ItemProperty -LiteralPath $testRegistrationPath -Name "DisplayVersion" -Value "0.1.0"' in PACKAGE_BUILDER
+    assert 'Set-ItemProperty -LiteralPath $testRegistrationPath -Name "DisplayName" -Value "Dotpart Label Studio 0.1.0"' in PACKAGE_BUILDER
     assert '$updatedRegistration.DisplayVersion -ne $ToVersion' in PACKAGE_BUILDER
     assert "End-to-end differential update validation passed." in PACKAGE_BUILDER
 

@@ -135,7 +135,8 @@ try {
     }
     if ($FromVersion -eq "0.2.2") {
         Set-ItemProperty -LiteralPath $testRegistrationPath -Name "DisplayVersion" -Value "0.1.0"
-        Write-Host "Simulated stale Windows DisplayVersion: 0.1.0 (installed executable remains $FromVersion)."
+        Set-ItemProperty -LiteralPath $testRegistrationPath -Name "DisplayName" -Value "Dotpart Label Studio 0.1.0"
+        Write-Host "Simulated legacy Windows registration: DisplayVersion=0.1.0; DisplayName=Dotpart Label Studio 0.1.0; installed executable=$FromVersion."
     }
 
     $updater = Join-Path $PackageDir "Apply-DotpartUpdate.ps1"

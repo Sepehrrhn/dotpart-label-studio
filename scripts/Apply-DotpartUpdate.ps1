@@ -35,12 +35,6 @@ $registryPaths = @(
     "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName"
 )
 
-$validDisplayNames = @(
-    [string]$manifest.appName,
-    "$($manifest.appName) $($manifest.fromVersion)",
-    "$($manifest.appName) version $($manifest.fromVersion)"
-)
-
 $registration = $null
 $registrationPath = $null
 foreach ($registryPath in $registryPaths) {
@@ -48,9 +42,11 @@ foreach ($registryPath in $registryPaths) {
         continue
     }
 
+    # The uninstall subkey is already selected by the fixed Dotpart AppId.
+    # Older Inno Setup builds may have version-suffixed or localized DisplayName values,
+    # so DisplayName must never be used to reject this exact AppId registration.
     $candidate = Get-ItemProperty -LiteralPath $registryPath -ErrorAction SilentlyContinue
-    $candidateDisplayName = ([string]$candidate.DisplayName).Trim()
-    if ($validDisplayNames -contains $candidateDisplayName) {
+    if ($null -ne $candidate) {
         $registration = $candidate
         $registrationPath = $registryPath
         break
@@ -58,7 +54,7 @@ foreach ($registryPath in $registryPaths) {
 }
 
 if ($null -eq $registration) {
-    throw "The Dotpart Label Studio Windows installation entry could not be located by its AppId. No files were changed."
+    throw "The Dotpart Label Studio AppId registry key was not found in either Windows registry view. No files were changed."
 }
 $registeredDisplayVersion = [string]$registration.DisplayVersion
 $hasRegisteredDisplayVersion = $null -ne $registration.PSObject.Properties["DisplayVersion"]
