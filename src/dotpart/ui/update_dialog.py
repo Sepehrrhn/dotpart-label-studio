@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QDialog,
     QHBoxLayout,
+    QMessageBox,
     QLabel,
     QProgressBar,
     QPushButton,
@@ -75,6 +76,7 @@ class UpdateDialog(QDialog):
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         self._update = known_update
         self._worker: QThread | None = None
+        self._pending_auto_install = False
         self._build_ui()
         if self._update is not None:
             self._show_update(self._update)
@@ -168,7 +170,7 @@ class UpdateDialog(QDialog):
             self.install_button.setEnabled(False)
             return
         self._show_update(update)
-        QTimer.singleShot(0, self.install_update)
+        self._pending_auto_install = True
 
     def _show_update(self, update: UpdateInfo) -> None:
         self._update = update
@@ -246,6 +248,9 @@ class UpdateDialog(QDialog):
         self.check_button.setEnabled(True)
         self.close_button.setEnabled(True)
         self._worker = None
+        if self._pending_auto_install and self._update is not None:
+            self._pending_auto_install = False
+            QTimer.singleShot(0, self.install_update)
 
     def closeEvent(self, event) -> None:
         if self._worker is not None and self._worker.isRunning():
