@@ -1,13 +1,18 @@
 # Changelog
 
+## 0.2.2
+- Fix differential updates for existing 0.1.0 installations whose Inno Setup Apps & Features display name includes the version suffix.
+- Accept only the known Dotpart display-name variants while continuing to require the exact installed DisplayVersion and AppId.
+- Read the installation directory from InstallLocation, with Inno Setup: App Path as a fallback.
+- Set a stable, version-independent uninstall display name for future full installations.
+- Expand updater contract tests for the default Inno Setup registry values.
+
 ## 0.2.1
 - Fix differential updates for valid 0.1.0 installations whose executable was built from a different CI build.
 - Verify the Inno Setup AppId, Windows DisplayVersion and registered install location instead of requiring an identical baseline executable hash.
 - Keep SHA-256 verification mandatory for every packaged file and the final 0.2.1 executable.
 - Detect the actual registered installation directory, including non-default install locations.
 - Retain pre-update backups and rollback handling.
-
-# Changelog
 
 ## 0.2.0
 - Replaced the wide 11-column device result table with responsive, selectable device cards; all identification fields remain readable without horizontal scrolling.
