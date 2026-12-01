@@ -15,6 +15,8 @@
 | [libirecovery](https://github.com/libimobiledevice/libirecovery) | کتابخانه و ابزار C برای ارتباط USB با iBoot/iBSS، حالت‌های Recovery/DFU و اطلاعات دستگاه؛ پشتیبانی از Windows/macOS/Linux؛ جدول داخلی مدل‌ها | بهترین Backend مرجع برای Recovery/DFU. استفاده از DLL یا اجرای ابزار CLI می‌تواند در مرحلهٔ بعد جایگزین/مکمل PyUSB شود. |
 | [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) | پیاده‌سازی Python برای پروتکل‌ها و سرویس‌های iOS؛ کشف usbmux/Lockdown؛ جدول `IRECV_DEVICES` در پروژه | برای Normal Mode و تطبیق CPID/BDID مناسب است و هم‌اکنون dependency اصلی ماست. برای خواندن خام Descriptor در Windows باید مسیر خاص خودمان را داشته باشیم. |
 | [irecovery-rs](https://github.com/doivedau/irecovery-rs) | پیاده‌سازی Rust از بخش شناسایی libirecovery؛ parser رشتهٔ iBoot، طبقه‌بندی USB و پایگاه دادهٔ مدل‌ها؛ بدون I/O USB | مرجع مفید برای آزمون parser و پوشش مدل‌هاست، اما خودش به دستگاه وصل نمی‌شود و Backend قابل استفادهٔ مستقیم برای برنامهٔ Python نیست. |
+| [iPhone Manager](https://github.com/tmkaio/iphone-manager) | برنامهٔ متن‌باز چندسکویی؛ در Windows از Apple's `MobileDevice.dll` و CoreFoundation برای دریافت رویداد AMRestorableDevice در Normal/Recovery/DFU استفاده می‌کند و ECID، CPID، BDID، Product ID و Serial را می‌خواند؛ در macOS/Linux از libusb استفاده می‌کند | **نزدیک‌ترین مرجع کد برای backend ویندوزی**؛ فایل‌های `app/modes.py` و `app/mobiledevice.py` الگوی اجرایی خوبی برای CTypes، CoreFoundation RunLoop و مدیریت callback دارند. رابط آن FastAPI/HTML است و کل برنامه برای نیاز دات‌پارت مناسب نیست. مجوز GPL-3.0 با مجوز فعلی ریپو هم‌جهت است؛ هر اقتباس مستقیم باید notice و attribution داشته باشد. |
+| [libimobiledevice-suite for Windows](https://github.com/chrstph-gg/libimobiledevice-suite) | بسته‌بندی خودکار ابزارهای `idevice_id`, `ideviceinfo`, `idevicerestore`, `irecovery` و DLLهای موردنیاز برای Windows x64 | منبع عملی برای ساخت یک بستهٔ باینری رسمی‌محور؛ مناسب است برای آزمایش یا ابزار پشتیبان، اما به‌تنهایی یک API پایتونی یا UI قابل ادغام نیست. |
 | [XiTools](https://github.com/Biteapps/XiTools) | ابزار کوچک Windows با Tkinter؛ استفاده از ابزارهای باینری libimobiledevice مانند `irecovery.exe` و `idevice*` | نمونهٔ الهام‌بخش برای بسته‌بندی CLI است؛ حجم پروژه و تاریخچهٔ محدود آن برای استفاده به‌عنوان Codebase اصلی کافی نیست. |
 
 ## تشخیص خطای فعلی
@@ -34,15 +36,17 @@
 ## طرح Backend پیشنهادی
 
 1. **NormalBackend**: نگه‌داشتن `pymobiledevice3` و `usbmux/Lockdown`. Pairing همچنان فقط با اقدام صریح کاربر.
-2. **RecoveryBackend فعلی**: تشخیص Product ID با PyUSB/libusb و خواندن رشته با درخواست خام Descriptor. این مسیر ساده، سبک و خواندنی است.
-3. **RecoveryBackend native آینده**: wrapper باریک Python برای API رسمی libirecovery یا اجرای امن `irecovery -q` فقط برای query. اطلاعات خروجی باید به مدل داخلی `DetectedDevice` normalize شود.
-4. **Fallback**: اگر Backend native load نشود یا USB access توسط Backend/driver در اختیار دیگری باشد، نتیجهٔ تشخیص Product ID حفظ شود و علت عدم دسترسی به اطلاعات فنی گزارش شود.
-5. **Driver policy**: تغییر Apple USB Kernel Driver، نصب WinUSB/libusbK یا قطع‌کردن Apple Mobile Device Service خودکار انجام نشود. ابتدا روی ویندوز واقعی و کنار 3uTools، مسیر بازگشت باید آزمایش شود.
-6. **Device profiles**: یک منبع canonical انتخاب شود؛ ترجیحاً جدول رسمی libirecovery یا جدول pymobiledevice3. دو جدول هم‌زمان بدون تست سازگاری و provenance مستقل نگهداری نشوند.
+2. **WindowsRecoveryBackend کاندید اول**: یک adapter خواندنی و محدود بر پایهٔ APIهای `AMRestorableDevice*` در Apple's `MobileDevice.dll`، با الگوی thread/CoreFoundation RunLoop/callback از `iPhone Manager`. این API می‌تواند بدون خواندن مجدد USB LANGID، حالت، ECID، CPID، BDID، Product ID و Serial را گزارش کند. ابتدا فقط enumeration و snapshot انجام شود؛ هیچ API تغییردهندهٔ حالت یا iBoot command فراخوانی نشود.
+3. **RecoveryBackend فعلی**: تشخیص Product ID با PyUSB/libusb و خواندن رشته با درخواست خام Descriptor. این مسیر مستقل و fallback باقی بماند.
+4. **Cross-platform native candidate**: wrapper باریک Python برای API رسمی libirecovery یا اجرای امن `irecovery -q` فقط برای query. اطلاعات خروجی باید به مدل داخلی `DetectedDevice` normalize شود.
+5. **Fallback**: اگر Backend native load نشود یا USB access توسط Backend/driver در اختیار دیگری باشد، نتیجهٔ تشخیص Product ID حفظ شود و علت عدم دسترسی به اطلاعات فنی گزارش شود.
+6. **Driver policy**: تغییر Apple USB Kernel Driver، نصب WinUSB/libusbK یا قطع‌کردن Apple Mobile Device Service خودکار انجام نشود. ابتدا روی ویندوز واقعی و کنار 3uTools، مسیر بازگشت باید آزمایش شود.
+7. **Device profiles**: یک منبع canonical انتخاب شود؛ ترجیحاً جدول رسمی libirecovery یا جدول pymobiledevice3. دو جدول هم‌زمان بدون تست سازگاری و provenance مستقل نگهداری نشوند.
 
 ## تصمیم
 
 - Codebase اصلی جدید را از XiTools یا پروژهٔ Rust fork نمی‌کنیم.
 - UI، SQLite، قالب‌ها و چاپ Dotpart مستقل می‌مانند.
 - در نسخهٔ 0.2.3 مسیر LANGID فعلی با روش خامی که در libirecovery استفاده می‌شود اصلاح شده است.
-- پس از تأیید سخت‌افزاری مسیر جدید، ادغام DLL رسمی libirecovery به‌عنوان Backend مستقل بررسی می‌شود؛ این کار از بازنویسی مجدد پروتکل iBoot جلوگیری می‌کند و سطح ریسک کد اختصاصی را کاهش می‌دهد.
+- پس از تأیید سخت‌افزاری مسیر خام Descriptor در 0.2.3، یک prototype فقط‌خواندنی برای Windows با `MobileDevice.dll` بررسی می‌شود؛ کد الگوی موجود در iPhone Manager قابل اقتباس است و مجوز GPL-3.0 آن با مجوز فعلی پروژه هم‌جهت است. این مسیر ممکن است برای Windows از libusb خام قابل‌اعتمادتر باشد، چون از API سرویس و درایور Apple استفاده می‌کند.
+- برای مسیر cross-platform، libirecovery همچنان گزینهٔ native مناسب است؛ انتخاب نهایی بعد از اندازه‌گیری پایداری، سازگاری درایور و سهولت بسته‌بندی انجام می‌شود.
