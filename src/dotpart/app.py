@@ -25,6 +25,8 @@ from dotpart.ui.designer_panel import LabelDesignerPanel
 from dotpart.ui.device_panel import DevicePanel
 from dotpart.ui.inventory_panel import InventoryPanel
 from dotpart.ui.setup_wizard import SetupWizard
+from dotpart.ui.update_dialog import UpdateCheckWorker, UpdateDialog
+from dotpart.update_service import UpdateInfo
 
 
 class MainWindow(QMainWindow):
@@ -34,6 +36,8 @@ class MainWindow(QMainWindow):
         self.resize(1180, 700)
         self.setMinimumSize(920, 590)
         self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self._known_update: UpdateInfo | None = None
+        self._auto_update_worker: UpdateCheckWorker | None = None
 
         container = QWidget()
         container.setObjectName("appSurface")
@@ -60,6 +64,12 @@ class MainWindow(QMainWindow):
         title_group.addWidget(heading)
         title_group.addWidget(subtitle)
 
+        self.update_button = QPushButton("بررسی به‌روزرسانی")
+        self.update_button.setObjectName("headerButton")
+        self.update_button.setMinimumHeight(40)
+        self.update_button.setToolTip("بررسی نسخه جدید و نصب مستقیم از داخل برنامه")
+        self.update_button.clicked.connect(self.open_updates)
+
         self.setup_button = QPushButton("تنظیمات اتصال و پیش‌نیازها")
         self.setup_button.setObjectName("headerButton")
         self.setup_button.setMinimumHeight(40)
@@ -67,6 +77,7 @@ class MainWindow(QMainWindow):
 
         header_layout.addWidget(brand_mark)
         header_layout.addLayout(title_group, 1)
+        header_layout.addWidget(self.update_button)
         header_layout.addWidget(self.setup_button)
         layout.addWidget(header)
 
@@ -83,7 +94,9 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.designer_panel, "طراحی و چاپ لیبل")
         layout.addWidget(self.tabs, 1)
 
-        footer = QLabel(f"DOTPART  •  نسخه {__version__}  •  اطلاعات محلی روی همین رایانه نگهداری می‌شود")
+        footer = QLabel(
+            f"DOTPART  •  نسخه {__version__}  •  اطلاعات محلی روی همین رایانه نگهداری می‌شود"
+        )
         footer.setObjectName("appFooter")
         layout.addWidget(footer, 0, Qt.AlignmentFlag.AlignLeft)
 
@@ -124,6 +137,7 @@ class MainWindow(QMainWindow):
             QLabel#appFooter { color: #8390a2; font-size: 9pt; padding-left: 4px; }
         """)
         QTimer.singleShot(250, self.open_setup_if_needed)
+        QTimer.singleShot(3500, self._check_updates_silently)
 
     def _board_saved(self, _record: object) -> None:
         self.inventory_panel.refresh()
@@ -140,6 +154,46 @@ class MainWindow(QMainWindow):
 
     def open_setup(self) -> None:
         SetupWizard(self).exec()
+
+    def _check_updates_silently(self) -> None:
+        if sys.platform != "win32" or self._auto_update_worker is not None:
+            return
+        worker = UpdateCheckWorker(self)
+        worker.completed.connect(self._auto_update_checked)
+        worker.failed.connect(self._auto_update_check_failed)
+        worker.finished.connect(self._auto_update_worker_finished)
+        worker.finished.connect(worker.deleteLater)
+        self._auto_update_worker = worker
+        worker.start()
+
+    def _auto_update_checked(self, update: UpdateInfo | None) -> None:
+        self._known_update = update
+        if update is None:
+            self.update_button.setText("بررسی به‌روزرسانی")
+            self.update_button.setToolTip("برنامه به‌روز است؛ برای بررسی دوباره کلیک کنید.")
+            return
+        self.update_button.setText(f"نسخه جدید {update.version}")
+        self.update_button.setToolTip("نسخه جدید آماده دانلود و نصب است؛ برای ادامه کلیک کنید.")
+
+    def _auto_update_check_failed(self, _message: str) -> None:
+        self.update_button.setToolTip(
+            "بررسی خودکار انجام نشد؛ برای تلاش مجدد روی این دکمه کلیک کنید."
+        )
+
+    def _auto_update_worker_finished(self) -> None:
+        self._auto_update_worker = None
+
+    def open_updates(self) -> None:
+        UpdateDialog(self, self._known_update).exec()
+
+    def closeEvent(self, event) -> None:
+        worker = self._auto_update_worker
+        if worker is not None and worker.isRunning():
+            event.ignore()
+            self.hide()
+            worker.finished.connect(self.close)
+            return
+        event.accept()
 
 
 def main() -> None:
