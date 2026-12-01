@@ -108,10 +108,43 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Apply-DotpartUpdate.ps1") -Destination (Join-Path $PackageDir "Apply-DotpartUpdate.ps1")
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot "Apply-DotpartUpdate.cmd") -Destination (Join-Path $PackageDir "Apply-DotpartUpdate.cmd")
 
-    # Exercise the actual update against the clean 0.1.0 installation created above.
-    # This validates the real Inno Setup registry values, path discovery, file hashes and replacement flow.
+    # Exercise the actual update against the clean baseline installation created above.
+    # For 0.2.2 -> newer updates, deliberately simulate the stale 0.1.0 DisplayVersion left by
+    # the previous differential updater, which replaced app files without updating Windows.
+    $uninstallKeyName = "{B1E4A5CD-7D9D-4DF1-83FD-3C2E8B4F779A}_is1"
+    $testRegistryPaths = @(
+        "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName",
+        "HKCU:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName",
+        "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName",
+        "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\$uninstallKeyName"
+    )
+    $testRegistrationPath = $null
+    foreach ($candidatePath in $testRegistryPaths) {
+        if (Test-Path -LiteralPath $candidatePath) {
+            $testRegistrationPath = $candidatePath
+            break
+        }
+    }
+    if ($null -eq $testRegistrationPath) {
+        throw "The baseline installer did not create its expected Windows uninstall registration."
+    }
+
+    $baselineRegistration = Get-ItemProperty -LiteralPath $testRegistrationPath
+    if ([string]$baselineRegistration.DisplayVersion -ne $FromVersion) {
+        throw "The baseline install registered version '$($baselineRegistration.DisplayVersion)' instead of '$FromVersion'."
+    }
+    if ($FromVersion -eq "0.2.2") {
+        Set-ItemProperty -LiteralPath $testRegistrationPath -Name "DisplayVersion" -Value "0.1.0"
+        Write-Host "Simulated stale Windows DisplayVersion: 0.1.0 (installed executable remains $FromVersion)."
+    }
+
     $updater = Join-Path $PackageDir "Apply-DotpartUpdate.ps1"
     & $updater -InstallDir $BaselineInstallDir
+
+    $updatedRegistration = Get-ItemProperty -LiteralPath $testRegistrationPath
+    if ([string]$updatedRegistration.DisplayVersion -ne $ToVersion) {
+        throw "The differential updater did not update Windows DisplayVersion to $ToVersion."
+    }
 
     $updatedExecutableHash = (
         Get-FileHash -LiteralPath (Join-Path $BaselineInstallDir "DotpartLabelStudio.exe") -Algorithm SHA256
