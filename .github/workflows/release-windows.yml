@@ -57,10 +57,10 @@ jobs:
           .\scripts\Create-UpdateFeed.ps1 -Version $env:APP_VERSION -InstallerPath $Setup.FullName -OutputRoot "release\DotpartLabelStudio-UpdateFeed" -ReleaseNotes "بهبودهای شناسایی دستگاه، پایداری برنامه و رفع اشکالات."
           Compress-Archive -Path "release\DotpartLabelStudio-UpdateFeed\*" -DestinationPath "release\DotpartLabelStudio-UpdateFeed.zip" -CompressionLevel Optimal -Force
       - name: Download verified 0.1.0 baseline and create first-run differential update
-        if: \${{ env.APP_VERSION == '0.2.3' }}
+        if: ${{ env.APP_VERSION == '0.2.3' }}
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           $BaselineDir = Join-Path $env:RUNNER_TEMP "dotpart-update-baseline"
           New-Item -ItemType Directory -Force -Path $BaselineDir | Out-Null
@@ -69,10 +69,10 @@ jobs:
           if (-not $BaselineSetup) { throw "The verified 0.1.0 baseline installer could not be downloaded." }
           .\scripts\create_update_package.ps1 -BaselineSetup $BaselineSetup.FullName -NewBuildDir "dist\DotpartLabelStudio" -OutputZip "release\DotpartLabelStudio-Update-0.1.0-to-0.2.3-x64.zip" -FromVersion "0.1.0" -ToVersion "0.2.3"
       - name: Download verified 0.2.2 baseline and create current-user differential update
-        if: \${{ env.APP_VERSION == '0.2.3' }}
+        if: ${{ env.APP_VERSION == '0.2.3' }}
         shell: pwsh
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           $BaselineDir = Join-Path $env:RUNNER_TEMP "dotpart-update-022-baseline"
           New-Item -ItemType Directory -Force -Path $BaselineDir | Out-Null
@@ -84,7 +84,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: DotpartLabelStudio-Windows-x64
-          path: release/DotpartLabelStudio-Setup-\${{ env.APP_VERSION }}-x64.exe
+          path: release/DotpartLabelStudio-Setup-${{ env.APP_VERSION }}-x64.exe
           if-no-files-found: error
       - name: Upload update feed bundle
         uses: actions/upload-artifact@v4
@@ -93,7 +93,7 @@ jobs:
           path: release/DotpartLabelStudio-UpdateFeed.zip
           if-no-files-found: error
       - name: Upload one-time differential updates
-        if: \${{ env.APP_VERSION == '0.2.3' }}
+        if: ${{ env.APP_VERSION == '0.2.3' }}
         uses: actions/upload-artifact@v4
         with:
           name: DotpartLabelStudio-Update-0.2.3-x64
@@ -105,11 +105,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            release/DotpartLabelStudio-Setup-\${{ env.APP_VERSION }}-x64.exe
+            release/DotpartLabelStudio-Setup-${{ env.APP_VERSION }}-x64.exe
             release/DotpartLabelStudio-UpdateFeed/stable.json
           generate_release_notes: true
       - name: Attach one-time 0.2.3 bootstrap packages to the Release
-        if: \${{ env.APP_VERSION == '0.2.3' }}
+        if: ${{ env.APP_VERSION == '0.2.3' }}
         uses: softprops/action-gh-release@v2
         with:
           files: |
